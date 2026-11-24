@@ -50,7 +50,7 @@ const isSoldText = (text) => {
 const struckThrough = (text) => /^\s*~~[\s\S]+~~\s*$/.test(String(text || ''));
 // PARSER_VERSION is part of the stored hash: changing it makes every post in the channel be read again once
 // (v2: sold-out wording fixed, struck-through quantities ignored, short ids for the AI).
-const PARSER_VERSION = 'v3';   // v3: role mentions (@FFA Aura) read as names, "Listed by" airlines, "6x each"
+const PARSER_VERSION = 'v4';   // v3: role mentions (@FFA Aura) read as names, "Listed by" airlines, "6x each"; v4: SU95 / SU95LR
 const hash = (s) => createHash('sha1').update(PARSER_VERSION + '|' + String(s)).digest('hex').slice(0, 16);
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -66,6 +66,19 @@ const MODEL_KEYS = AIRCRAFT.map((a) => {
     keys.add(norm(a.code));                         // in-game codes inside a line: "30x BCS3 (6x each)" (unique codes only)
     return { aircraft: a, keys: [...keys].filter((k) => k.length >= 3) };
 });
+// Names players use that the price list can't give: both Superjets share the in-game code SU95, so "SU95" alone
+// is the normal 100-95B and "SU95LR" the long-range 100-95LR. An alias belongs to its model only.
+const ALIASES = {
+    'Sukhoi Superjet 100-95B': ['SU95', 'SU95B', 'SU95-B', 'SSJ', 'SSJ95', 'SSJ95B', 'SSJ100', 'SSJ100-95', 'SSJ100-95B', 'Superjet', 'Superjet 100', 'Superjet 95', 'Superjet 95B'],
+    'Sukhoi Superjet 100-95LR': ['SU95LR', 'SSJLR', 'SSJ95LR', 'SSJ100LR', 'SSJ100-95LR', 'Superjet LR', 'Superjet 100 LR', 'Superjet 95LR']
+};
+const ALIAS_KEYS = new Set();
+for (const [model, names] of Object.entries(ALIASES)) {
+    const entry = MODEL_KEYS.find((x) => x.aircraft.model === model);
+    if (!entry) continue;
+    for (const name of names) { entry.keys.push(norm(name)); ALIAS_KEYS.add(norm(name)); }
+}
+for (const x of MODEL_KEYS) x.keys = [...new Set(x.keys)].filter((k) => !ALIAS_KEYS.has(k) || (ALIASES[x.aircraft.model] || []).some((n) => norm(n) === k));
 const KEY_COUNT = new Map();
 for (const { keys } of MODEL_KEYS) for (const k of keys) KEY_COUNT.set(k, (KEY_COUNT.get(k) || 0) + 1);
 const CODE_COUNT = new Map();
@@ -143,7 +156,7 @@ export function basicParse(fullText, divisions) {
 
 // ---- AI reader --------------------------------------------------------------------------------------------------
 const SYSTEM = (divisions) => `You read aircraft listings posted in a Discord channel of an Airline Manager game community. Players post aircraft they offer to others (first come, first served).
-For each post, extract every aircraft line: the aircraft model (as written, e.g. "A320neo", "B737-800", "ATR 72-600"), the quantity offered (a number, or null if not stated), the division if stated (exactly one of: ${divisions.join(', ')}; or null), and the airline name if stated (or null).
+For each post, extract every aircraft line: the aircraft model (as written, e.g. "A320neo", "B737-800", "ATR 72-600", "SU95LR"; keep suffixes such as LR or ER), the quantity offered (a number, or null if not stated), the division if stated (exactly one of: ${divisions.join(', ')}; or null), and the airline name if stated (or null).
 A post can offer aircraft in several divisions. Then give one item per model AND division, each with the quantity offered in that division (e.g. "A320neo: Kyra 5, Aegis 3" gives two items: A320neo 5 Kyra, A320neo 3 Aegis). Never put two divisions in one item. Headings like "Kyra:" apply to the lines under them. Role mentions such as "@FFA Aura" or "@Echo Uzuri" name a division (Aura, Uzuri). "(6x each alliance)" or "6x each" after a model means every division listed below gets that quantity. "Listed by X" names the airline for that line only; give it exactly as written.
 Posts are often edited to update the quantity: struck-through text (~~like this~~) is an old value, so use the new value next to it (e.g. "~~5x~~ 3x A320neo" offers 3). "2 sold" or "3 left" means some are still offered: give the quantity still offered if it is clear.
 Also say whether the post is an aircraft listing at all (isListing: false for chat, questions, rules, thanks), and whether it says the WHOLE listing is sold out / all gone / closed (soldOut). A partly sold listing is not sold out.
