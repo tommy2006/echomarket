@@ -93,8 +93,12 @@ export async function liftBan({ ban, note, by, source = 'web' }) {
     return { delivery: { dm, role, logged } };
 }
 
-export async function sendMarketMessage({ target, kind, body, by, source = 'web' }) {
-    const k = kind === 'warning' ? 'warning' : 'info';
+// source: 'web' (seller desk, admins), 'bot' (/market commands), 'seller' (an ordinary seller's information
+// message from the desk: no warnings), 'proposal' (a warning a seller proposed and an admin approved; proposedBy
+// is that seller's name, shown in the moderation log).
+export async function sendMarketMessage({ target, kind, body, by, source = 'web', proposedBy = null }) {
+    const k = kind === 'warning' && source !== 'seller' ? 'warning' : 'info';
+    const fromSeller = source === 'seller';
     const text = cleanText(body, 1500);
     if (!text) throw new HttpError(400, 'Write the message first.');
     const { data: msg, error } = await admin().from('market_messages').insert({
@@ -105,12 +109,16 @@ export async function sendMarketMessage({ target, kind, body, by, source = 'web'
     const [dm, logged] = await Promise.all([
         dmDiscordUser(target.discordId, k === 'warning'
             ? { title: '⚠️ Warning from the Echo Market admins', color: EMBED_COLORS.declined, description: md(text), url: BUYER_URL || undefined }
-            : { title: '📣 Message from the Echo Market admins', color: EMBED_COLORS.request, description: md(text), url: BUYER_URL || undefined }),
+            : { title: fromSeller ? '📣 Message from the Echo Market seller team' : '📣 Message from the Echo Market admins', color: EMBED_COLORS.request,
+                description: fromSeller ? `${md(text)}
+
+- ${md(by.name)}, Echo Market seller` : md(text), url: BUYER_URL || undefined }),
         logModeration({
-            title: k === 'warning' ? '⚠️ Market warning' : '📣 Market message', color: k === 'warning' ? 0xF59E0B : EMBED_COLORS.request,
+            title: k === 'warning' ? '⚠️ Market warning' : fromSeller ? '📣 Market message (from a seller)' : '📣 Market message', color: k === 'warning' ? 0xF59E0B : EMBED_COLORS.request,
             fields: [
                 { name: 'User', value: `<@${target.discordId}> (${md(target.name)})`, inline: true },
-                { name: 'By', value: md(by.name) + via(source), inline: true },
+                { name: proposedBy ? 'Approved by' : 'By', value: md(by.name) + via(source), inline: true },
+                ...(proposedBy ? [{ name: 'Proposed by', value: md(proposedBy), inline: true }] : []),
                 { name: 'Message', value: md(text).slice(0, 1000) }
             ]
         })

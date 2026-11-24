@@ -239,6 +239,9 @@ function App() {
     const [detailId, setDetailId] = useState(() => window.location.hash.replace('#', '') || null);
     const [modal, setModal] = useState(null); // { kind: 'claim'|'progress'|'flag', order }
     const [buyerOf, setBuyerOf] = useState(null); // order whose buyer's Discord info is open
+    // Look up tab: the Discord ID asked for from elsewhere on the desk (openLookup), n = a new request each time.
+    const [lookupReq, setLookupReq] = useState(null);
+    const [pendingProposals, setPendingProposals] = useState(0);   // admins: proposed warnings waiting
 
     const userId = session?.user?.id;
     const roleChecked = useRef(false);   // seller role re-checked at least once per visit
@@ -317,6 +320,8 @@ function App() {
             sb.from('market_settings').select('value').eq('key', 'top_vacation_alert').maybeSingle()
         ]);
         setTopVacation(tva.data?.value || null);
+        if (me.is_staff) sb.from('warning_proposals').select('id').eq('status', 'PENDING').limit(200)
+            .then(({ data, error }) => setPendingProposals(error ? 0 : (data || []).length));
         setCulprits(cul.data || []);   // (empty until schema.sql has the table)
         setAlerts(Object.fromEntries((oal.data || []).map((a) => [a.order_id, true])));
         // Admins, Lead Ambassadors and Community Managers also see why someone is on the alert list.
@@ -392,6 +397,15 @@ function App() {
         return () => { sb.removeChannel(channel); document.removeEventListener('visibilitychange', onVisible); };
     }, [seller, away, loadAll]);
 
+    useEffect(() => {
+        const on = (e) => {
+            setLookupReq((cur) => ({ id: e.detail, n: (cur?.n || 0) + 1 }));
+            setBuyerOf(null); history.replaceState(null, '', window.location.pathname); setDetailId(null);
+            setTab('people'); window.scrollTo(0, 0);
+        };
+        window.addEventListener('echo:lookup', on);
+        return () => window.removeEventListener('echo:lookup', on);
+    }, []);
     const sellAs = airlines.find((a) => a.id === sellAsId) || airlines[0] || null;
     // First visit to the seller desk: the short tour (once per seller, per device).
     useEffect(() => {
@@ -640,6 +654,7 @@ function App() {
         all: { label: t('All orders'), icon: 'list', fn: (o) => statusFilter === 'ALL' || o.status === statusFilter },
         thefts: { label: t('Theft reports'), icon: 'shield-alert', fn: () => false },   // every seller
         alliances: { label: t('Alliances'), icon: 'chart-column', fn: () => false },     // every seller
+        people: { label: t('Look up'), icon: 'user-search', fn: () => false },           // every seller
         profile: { label: t('My profile'), icon: 'user-round', fn: () => false },        // every seller: their own
         // Admins only: seller performance and the Cup. Admins and Community Managers: Moderation and Community
         // (the API refuses everyone else too).
@@ -672,6 +687,7 @@ function App() {
     // Desk sections: Orders plus the tools, in the top bar (desktop) or the bottom bar (phones and tablets).
     const navItems = deskNav(seller);
     const theftBadge = reportsToCheck.length || investigating.length;
+    const badges = { thefts: theftBadge, mod: seller.is_staff ? pendingProposals : 0 };
     const goTab = (k) => { closeDetail(); setTab(k === 'orders' ? (orderTab ? tab : 'open') : k); window.scrollTo(0, 0); };
     const goHome = () => { closeDetail(); setTab('open'); window.scrollTo(0, 0); };
 
@@ -685,7 +701,7 @@ function App() {
                         <span className="block text-[11px] text-sky-300">${RANK_LABEL[rankOf(seller)]}${adminSuffix(seller)}</span>
                     </span>
                 </button>
-                <${TopNav} items=${navItems} tab=${tab} orderTab=${orderTab} theftBadge=${theftBadge} onGo=${goTab} />
+                <${TopNav} items=${navItems} tab=${tab} orderTab=${orderTab} badges=${badges} onGo=${goTab} />
                 <div className="flex-1"></div>
                 <div className="flex items-center gap-1.5">
                     ${seller.can_sell && html`<${SellAsPicker} airlines=${airlines} sellAs=${sellAs} onChange=${setSellAsId} />`}
@@ -694,7 +710,7 @@ function App() {
                 </div>
             </div>
         </header>
-        <${BottomNav} items=${navItems} tab=${tab} orderTab=${orderTab} theftBadge=${theftBadge} onGo=${goTab} />
+        <${BottomNav} items=${navItems} tab=${tab} orderTab=${orderTab} badges=${badges} onGo=${goTab} />
 
         <main className="max-w-6xl mx-auto px-4 md:px-6 pt-4 md:pt-6 space-y-4 md:space-y-5">
             ${orderTab && html`
@@ -760,7 +776,8 @@ function App() {
             : tab === 'thefts' ? html`<${TheftsView} reports=${reports} orders=${orders} culpritsByReport=${culpritsByReport} seller=${seller} userId=${userId}
                 onOpenOrder=${openDetail} onReport=${onReport} onCulprits=${refreshCulprits} />`
             : tab === 'community' && seller.is_staff ? html`<${CommunityView} onAlertsChanged=${(list) => setAlertReasons(Object.fromEntries(list.map((w) => [w.discord_id, w.reason])))} />`
-            : tab === 'mod' && seller.is_staff ? html`<${ModerationView} userId=${userId} />`
+            : tab === 'mod' && seller.is_staff ? html`<${ModerationView} userId=${userId} onProposals=${setPendingProposals} />`
+            : tab === 'people' ? html`<${PeopleView} seller=${seller} userId=${userId} orders=${orders} request=${lookupReq} onOpenOrder=${openDetail} />`
             : tab === 'team' && seller.is_admin ? html`<${SellersTab} userId=${userId} onOpenOrder=${openDetail} />`
             : tab === 'alliances' ? html`<${AllianceStats} />`
             : loading ? html`<${EchoLoader} className="py-16" />`
@@ -2426,6 +2443,7 @@ function BuyerModal({ order, orders, flags, onClose, onOpenOrder, isAdmin }) {
             </ul>`}
             ${theirsBar}
 
+            ${discordId && html`<${Button} variant="secondary" icon="user-search" className="w-full" onClick=${() => openLookup(discordId)}>${t('Full record, message or warning')}<//>`}
             ${isAdmin && discordId && html`<${ModerationPanel} target=${{ accountId: buyer?.id || order.buyer_id || null, discordId, name }} />`}
         </div>
     <//>`;
@@ -2501,6 +2519,8 @@ function BuyerRecord({ discordId }) {
             </span>
             ${!clean && html`<button type="button" onClick=${() => setOpen(!open)} aria-expanded=${open} className="text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1">
                 ${open ? t('Hide details') : t('Show details')}<${Icon} name=${open ? 'chevron-up' : 'chevron-down'} className="w-3.5 h-3.5" /></button>`}
+            <button type="button" onClick=${() => openLookup(discordId)} className="text-xs font-bold text-sky-300 hover:text-white flex items-center gap-1">
+                <${Icon} name="user-search" className="w-3.5 h-3.5" />${t('Full record')}</button>
         </div>
         ${open && html`<ul className="mt-2.5 pt-2.5 border-t border-slate-800 space-y-2">
             ${data.bans.map((b) => html`<li key=${'b' + b.id} className="text-xs">
@@ -2689,7 +2709,7 @@ function StrikeBacklogCard({ onChanged }) {
 
 // The Moderation tab: active bans, recent messages, and banning/messaging anyone by Discord ID
 // (also people who never used the market).
-function ModerationView({ userId }) {
+function ModerationView({ userId, onProposals }) {
     const [bans, setBans] = useState(null);
     const [msgs, setMsgs] = useState([]);
     const [people, setPeople] = useState({});
@@ -2725,6 +2745,7 @@ function ModerationView({ userId }) {
             <h2 className="text-lg font-extrabold text-white">Moderation</h2>
             <p className="text-xs text-slate-500">Admins only. Market bans cover every airline of a Discord account. Everything here is DMed to the person and logged.</p>
         </div>
+        <${ProposalsCard} onCount=${onProposals} onChanged=${load} />
         <${DiscordCommandsCard} />
         <${StrikeBacklogCard} onChanged=${load} />
         <div className="card p-4 space-y-2">
@@ -2758,6 +2779,331 @@ function ModerationView({ userId }) {
                 </button></li>`)}</ul>`}
         </div>
     </section>`;
+}
+
+// =========================================================================
+//  Look up (every seller): who is this Discord ID, their full disciplinary record, every theft report naming
+//  them, and — for every seller — a message or a proposed warning (an admin approves it). Admins and Community
+//  Managers also get the moderation panel (warn, ban) and decide on proposed warnings here.
+// =========================================================================
+// Opens the Look up tab on a Discord ID, from anywhere on the desk (buyer pop-up, culprit lists, proposals).
+const openLookup = (discordId) => { if (discordId) window.dispatchEvent(new CustomEvent('echo:lookup', { detail: String(discordId) })); };
+const PROPOSAL_STATUS = {
+    PENDING: ['text-amber-200', 'hourglass'], APPROVED: ['text-rose-200', 'circle-check'],
+    REJECTED: ['text-slate-400', 'circle-x'], WITHDRAWN: ['text-slate-500', 'undo-2']
+};
+const proposalLabel = (s) => ({ PENDING: t('Proposed warning · waiting for an admin'), APPROVED: t('Proposed warning · approved and sent'),
+    REJECTED: t('Proposed warning · not approved'), WITHDRAWN: t('Proposed warning · withdrawn') }[s] || s);
+
+function PeopleView({ seller, userId, orders, request, onOpenOrder }) {
+    const [input, setInput] = useState(request?.id || '');
+    const [active, setActive] = useState(request?.id || null);
+    useEffect(() => { if (request?.id) { setInput(request.id); setActive(request.id); } }, [request]);
+    const go = () => {
+        const id = input.trim();
+        if (!/^\d{5,25}$/.test(id)) return toast(t('Paste a Discord user ID (numbers only): right-click the user → Copy User ID.'), 'error');
+        setActive(id);
+    };
+    return html`<section className="space-y-4">
+        <div>
+            <h2 className="text-lg font-extrabold text-white">${t('Look up a Discord user')}</h2>
+            <p className="text-xs text-slate-500">${t('Who it is, their full disciplinary record and every theft report naming them. You can message them, or propose a warning for an admin to approve.')}</p>
+        </div>
+        <form className="card p-4 space-y-2" onSubmit=${(e) => { e.preventDefault(); go(); }}>
+            <label className="field-label !mb-0" htmlFor="lookup-id">${t('Discord user ID')}</label>
+            <div className="flex gap-2">
+                <input id="lookup-id" value=${input} onChange=${(e) => setInput(e.target.value.replace(/[^\d]/g, ''))} inputMode="numeric"
+                    placeholder=${t('e.g. 526234727321960450')} className="input font-mono" />
+                <${Button} type="submit" icon="search" className="shrink-0 whitespace-nowrap">${t('Look up')}<//>
+            </div>
+            <${DiscordName} id=${input} min=${5} />
+            <p className="text-[11px] text-slate-500">${t('Discord: right-click the user → Copy User ID. You can also open anyone from an order (buyer name) or a theft report (culprit name).')}</p>
+        </form>
+        ${active && html`<${PersonRecord} key=${active + ':' + (request?.n || 0)} discordId=${active} seller=${seller} userId=${userId} orders=${orders} onOpenOrder=${onOpenOrder} />`}
+        ${!active && html`<${MyProposals} userId=${userId} />`}
+    </section>`;
+}
+
+function PersonRecord({ discordId, seller, userId, orders, onOpenOrder }) {
+    const [data, setData] = useState(null);
+    const [dialog, setDialog] = useState(null);   // 'message' | 'propose'
+    const load = useCallback(async () => {
+        const [acc, bans, msgs, cul, props] = await Promise.all([
+            sb.from('accounts').select('id, discord_id, display_name, discord_username, avatar_url, created_at').eq('discord_id', discordId).maybeSingle(),
+            sb.from('market_bans').select('*').eq('discord_id', discordId).order('created_at', { ascending: false }),
+            sb.from('market_messages').select('*').eq('discord_id', discordId).order('created_at', { ascending: false }).limit(1000),
+            sb.from('missing_report_culprits').select('*').eq('discord_id', discordId).order('created_at', { ascending: false }),
+            sb.from('warning_proposals').select('*').eq('discord_id', discordId).order('created_at', { ascending: false })   // (empty until schema.sql has the table)
+        ]);
+        // Theft reports naming them (also reports from before several culprits: the one warning kept on the report).
+        const warningIds = (msgs.data || []).filter((m) => m.kind === 'warning').map((m) => m.id);
+        const reportIds = [...new Set((cul.data || []).map((c) => c.report_id))];
+        const [byCulprit, byWarning] = await Promise.all([
+            reportIds.length ? sb.from('missing_reports').select('*').in('id', reportIds) : { data: [] },
+            warningIds.length ? sb.from('missing_reports').select('*').in('warning_id', warningIds) : { data: [] }
+        ]);
+        const reports = [...new Map([...(byCulprit.data || []), ...(byWarning.data || [])].map((r) => [r.id, r])).values()]
+            .sort((a, b) => b.created_at.localeCompare(a.created_at));
+        const orderIds = [...new Set(reports.map((r) => r.order_id))].filter((id) => !orders.some((o) => o.id === id));
+        const { data: more } = orderIds.length ? await sb.from('orders').select('*').in('id', orderIds) : { data: [] };
+        const who = acc.data ? null : await lookupDiscord(discordId);
+        setData({
+            account: acc.data || null, who, bans: bans.data || [], messages: msgs.data || [], culprits: cul.data || [],
+            proposals: props.error ? [] : props.data || [], reports, extraOrders: more || []
+        });
+    }, [discordId]);
+    useEffect(() => { setData(null); load(); }, [load]);
+    if (!data) return html`<${EchoLoader} size="sm" className="py-10" />`;
+
+    const { account, who, bans, messages, culprits, proposals, reports } = data;
+    const username = account?.discord_username || (who?.found ? who.username : null);
+    const name = account?.display_name || who?.name || username || t('Discord user {id}', { id: discordId });
+    const avatar = account?.avatar_url || who?.avatar || null;
+    const target = { accountId: account?.id || null, discordId, name: username && name !== username ? `${name} (@${username})` : username ? `@${username}` : name };
+    const isMe = account?.id === userId;
+    const orderOf = (id) => orders.find((o) => o.id === id) || data.extraOrders.find((o) => o.id === id) || null;
+    const theirOrders = orders.filter((o) => o.buyer_discord_id === discordId || (account && o.buyer_id === account.id));
+    const airlines = [...new Map(theirOrders.flatMap(orderAirlines).map((a) => [a.name + '|' + a.alliance, a])).values()];
+    const warnings = messages.filter((m) => m.kind === 'warning');
+    const active = bans.find(isActiveBan);
+    const policy = strikePolicy(bans, warnings);
+    const pending = proposals.filter((p) => p.status === 'PENDING');
+    const proposedFor = Object.fromEntries(proposals.filter((p) => p.message_id).map((p) => [p.message_id, p]));
+    const theftWarning = new Set([...culprits.map((c) => c.warning_id), ...reports.map((r) => r.warning_id)].filter(Boolean));
+    // The whole record, newest first: bans, warnings, messages, and proposals not (yet) sent as a warning.
+    const record = [
+        ...bans.map((b) => ({ kind: 'ban', at: b.created_at, x: b })),
+        ...messages.map((m) => ({ kind: m.kind, at: m.created_at, x: m })),
+        ...proposals.filter((p) => p.status !== 'APPROVED').map((p) => ({ kind: 'proposal', at: p.created_at, x: p }))
+    ].sort((a, b) => b.at.localeCompare(a.at));
+    const copy = (text, msg) => { navigator.clipboard?.writeText(text); toast(msg); };
+    const done = () => { setDialog(null); load(); };
+
+    return html`<div className="space-y-4">
+        <div className="card p-4 space-y-3">
+            <div className="flex items-center gap-4">
+                ${avatar ? html`<img src=${avatar} alt="" className="w-14 h-14 rounded-full shrink-0" />` : html`<${Avatar} account=${{ display_name: name }} size="w-14 h-14" />`}
+                <div className="min-w-0 flex-1">
+                    <p className="text-lg font-extrabold text-white truncate">${name}</p>
+                    ${username && html`<p className="text-sm text-slate-400 truncate">@${username}</p>`}
+                    <p className="text-xs text-slate-500">${account ? t('On Echo Market since {date}', { date: new Date(account.created_at).toLocaleDateString() })
+                        : who?.found === false ? t('No Discord user has this ID. Check it.') : t('Not on Echo Market yet')}</p>
+                </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-xs text-slate-300 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800">${discordId}</span>
+                <${Button} size="sm" variant="secondary" icon="copy" onClick=${() => copy(discordId, t('Discord ID copied.'))}>${t('Copy')}<//>
+                <${Button} size="sm" variant="secondary" icon="at-sign" onClick=${() => copy(`<@${discordId}>`, t('Mention copied.'))}>${t('Copy @mention')}<//>
+                <a href=${`https://discord.com/users/${discordId}`} target="_blank" rel="noopener"
+                    className="inline-flex items-center gap-1.5 rounded-full font-bold px-3 py-1.5 text-xs bg-[#5865F2] text-[#fff] hover:bg-[#4752C4]"><${DiscordLogo} className="w-3.5 h-3.5" />${t('Open profile')}</a>
+            </div>
+            ${(theirOrders.length > 0 || airlines.length > 0) && html`<div className="text-xs text-slate-400 space-y-1.5">
+                <p>${t('{count} on the desk as a buyer.', { count: plural(theirOrders.length, 'order') })}</p>
+                ${airlines.length > 0 && html`<div className="flex flex-wrap gap-1.5">${airlines.map((a) => html`<span key=${a.name + a.alliance}
+                    className="px-2.5 py-1 rounded-full bg-slate-800 text-xs font-bold text-slate-200">${a.name} <span className="text-slate-500">${a.alliance}</span></span>`)}</div>`}
+            </div>`}
+        </div>
+
+        <div className=${`card p-4 space-y-2 ${active ? '!border-rose-500/40' : ''}`}>
+            <p className="label text-slate-500">${t('Standing')}</p>
+            ${active ? html`<div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-sm">
+                <p className="font-bold text-rose-200">⛔ ${active.ends_at ? t('Market banned until {date}', { date: fmtDate(active.ends_at) }) : t('Market banned permanently')}</p>
+                <p className="text-rose-100/80 text-xs mt-0.5">${active.reason} · ${active.issued_by_name || t('an admin')}</p>
+            </div>` : html`<p className="text-sm text-slate-200">${t('Not banned.')}</p>`}
+            <div className="grid grid-cols-3 gap-2 text-center">
+                ${[[t('Warnings'), warnings.length, warnings.length ? 'text-amber-200' : 'text-white'], [t('Bans'), bans.length, bans.length ? 'text-rose-200' : 'text-white'],
+                    [t('Theft reports'), reports.length, reports.length ? 'text-rose-200' : 'text-white']].map(([l, v, c]) => html`<div key=${l} className="p-2 rounded-xl bg-slate-950 border border-slate-800">
+                    <p className=${`text-lg font-black ${c}`}>${v}</p><p className="text-[10px] font-bold text-slate-500">${l}</p></div>`)}
+            </div>
+            <div className="text-xs">
+                <p className=${policy.step >= 2 ? 'text-rose-300 font-bold' : 'text-slate-300'}>🚦 ${policy.step >= 2 ? t('Warning policy: final step reached (automatic permanent ban).')
+                    : policy.step ? t('Warning policy: {n} of {max} warnings towards a permanent ban (after their automatic one-week ban).', { n: policy.count, max: STRIKES })
+                    : t('Warning policy: {n} of {max} warnings towards an automatic one-week ban.', { n: policy.count, max: STRIKES })}</p>
+                ${policy.step < 2 && html`<div className="flex gap-1 mt-1.5">${Array.from({ length: STRIKES }, (_, i) => html`<span key=${i}
+                    className=${`h-1.5 flex-1 rounded-full ${i < policy.count ? (policy.step ? 'bg-rose-400' : 'bg-amber-400') : 'bg-slate-700'}`}></span>`)}</div>`}
+            </div>
+        </div>
+
+        <div className="card p-4 space-y-2">
+            <p className="label text-slate-500">${t('Theft reports naming them ({n})', { n: reports.length })}</p>
+            ${!reports.length ? html`<p className="text-sm text-slate-400">${t('Not named in any theft report.')}</p>`
+            : html`<ul className="space-y-2">${reports.map((r) => {
+                const o = orderOf(r.order_id);
+                const c = culprits.find((x) => x.report_id === r.id);
+                const state = r.record_cleared_at ? [t('Planes re-listed · warning removed from record'), 'text-emerald-200']
+                    : r.status === 'CLEARED' ? [t('Planes re-listed · warning still on record'), 'text-emerald-200']
+                    : [t('Theft confirmed · planes not re-listed yet'), 'text-amber-200'];
+                return html`<li key=${r.id} className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                        ${o ? html`<${OrderCode} order=${o} />` : html`<span className="font-mono text-xs text-slate-400">${r.order_id}</span>`}
+                        <span className=${`text-xs font-bold ${state[1]}`}>${state[0]}</span>
+                        ${o && html`<${Button} size="sm" variant="ghost" icon="external-link" className="ml-auto" onClick=${() => onOpenOrder(o.id)}>${t('Open order')}<//>`}
+                    </div>
+                    <p className="text-xs text-slate-300">${r.buyer_name || t('Buyer')}: “${r.details}”</p>
+                    ${r.resolution_note && html`<p className="text-xs text-slate-400">${r.resolved_by_name}: “${r.resolution_note}”</p>`}
+                    ${r.cleared_note && html`<p className="text-xs text-emerald-200/80">${r.cleared_by_name}: “${r.cleared_note}”</p>`}
+                    <p className="text-[11px] text-slate-500">${t('Reported {date}', { date: fmtDate(r.created_at) })}${c?.added_by_name ? ` · ${t('named by {name}, {when}', { name: c.added_by_name, when: timeAgo(c.created_at) })}` : ''}</p>
+                </li>`;
+            })}</ul>`}
+        </div>
+
+        <div className="card p-4 space-y-2">
+            <p className="label text-slate-500">${t('Full record ({n})', { n: record.length })}</p>
+            ${!record.length ? html`<p className="text-sm text-slate-400">${t('No warnings, bans or messages on record.')}</p>`
+            : html`<ul className="space-y-3">${record.map(({ kind, x }) => html`<li key=${kind + x.id} className=${`text-xs border-l-2 pl-3 ${kind === 'ban' ? 'border-rose-500/60' : kind === 'warning' ? 'border-amber-400/60' : kind === 'proposal' ? 'border-amber-400/30 border-dashed' : 'border-slate-700'}`}>
+                ${kind === 'ban' ? html`
+                    <p className=${isActiveBan(x) ? 'font-bold text-rose-200' : 'font-bold text-slate-300'}>⛔ ${t('Market ban ({length})', { length: t(x.duration) })}${isActiveBan(x) ? ` · ${x.ends_at ? t('until {date}', { date: fmtDate(x.ends_at) }) : t('permanent')}` : x.revoked_at ? ` · ${t('lifted')}` : ` · ${t('ended')}`}</p>
+                    <p className="text-slate-300">${x.reason}</p>
+                    <p className="text-slate-500">${x.issued_by_name || t('an admin')} · ${fmtDate(x.created_at)}${x.revoked_at && x.revoked_by_name ? ` · ${t('lifted by {name}', { name: x.revoked_by_name })}` : ''}</p>`
+                : kind === 'proposal' ? html`
+                    <p className=${`font-bold flex items-center gap-1.5 ${PROPOSAL_STATUS[x.status]?.[0] || ''}`}><${Icon} name=${PROPOSAL_STATUS[x.status]?.[1] || 'hourglass'} className="w-3.5 h-3.5" />${proposalLabel(x.status)}</p>
+                    <p className="text-slate-300 whitespace-pre-line break-words">${x.body}</p>
+                    ${x.note && html`<p className="text-slate-400 whitespace-pre-line break-words">${t('Note for the admins:')} ${x.note}</p>`}
+                    <p className="text-slate-500">${t('Proposed by {name}', { name: x.proposed_by_name || t('a seller') })} · ${fmtDate(x.created_at)}${x.decided_by_name && x.status !== 'WITHDRAWN' ? ` · ${x.decided_by_name}` : ''}${x.decision_note ? `: “${x.decision_note}”` : ''}</p>`
+                : html`
+                    <p className=${kind === 'warning' ? 'font-bold text-amber-200' : 'font-bold text-slate-300'}>${kind === 'warning' ? `⚠️ ${t('Warning')}` : `📣 ${t('Message')}`}</p>
+                    <p className="text-slate-300 whitespace-pre-line break-words">${x.body}</p>
+                    <p className="text-slate-500">${x.sent_by_name || t('Market Admins')}${theftWarning.has(x.id) || x.source === 'theft' ? ` · ${t('automatic (plane theft)')}`
+                        : x.source === 'bot' ? ` · ${t('via Discord')}` : x.source === 'seller' ? ` · ${t('from a seller')}`
+                        : proposedFor[x.id] ? ` · ${t('proposed by {name}', { name: proposedFor[x.id].proposed_by_name || t('a seller') })}` : ''} · ${fmtDate(x.created_at)}</p>`}
+            </li>`)}</ul>`}
+        </div>
+
+        ${!isMe && seller.is_staff && pending.length > 0 && html`<div className="space-y-2">
+            ${pending.map((p) => html`<${ProposalItem} key=${p.id} p=${p} staff=${true} userId=${userId} onChanged=${load} />`)}
+        </div>`}
+        ${!isMe && (seller.is_staff ? html`<${ModerationPanel} key=${discordId} target=${target} onChanged=${load} />`
+            : html`<div className="card p-4 space-y-2">
+                <p className="label text-slate-500">${t('Contact')}</p>
+                <div className="flex flex-wrap gap-2">
+                    <${Button} size="sm" variant="secondary" icon="megaphone" onClick=${() => setDialog('message')}>${t('Send a message')}<//>
+                    <${Button} size="sm" variant="danger" icon="message-square-warning" onClick=${() => setDialog('propose')}>${t('Propose a warning')}<//>
+                </div>
+                <p className="text-[11px] text-slate-500">${t('Messages go straight to them (Discord DM and their market notifications), signed with your name, and are logged. A proposed warning is only sent once an admin approves it.')}</p>
+                ${pending.some((p) => p.proposed_by === userId) && html`<div className="space-y-2 pt-1">${pending.filter((p) => p.proposed_by === userId)
+                    .map((p) => html`<${ProposalItem} key=${p.id} p=${p} staff=${false} userId=${userId} onChanged=${load} />`)}</div>`}
+            </div>`)}
+        ${dialog === 'message' && html`<${SellerMessageDialog} target=${target} onClose=${() => setDialog(null)} onDone=${done} />`}
+        ${dialog === 'propose' && html`<${ProposeWarningDialog} target=${target} onClose=${() => setDialog(null)} onDone=${done} />`}
+    </div>`;
+}
+
+// An ordinary seller's information message (never a warning).
+function SellerMessageDialog({ target, onClose, onDone }) {
+    const [text, setText] = useState('');
+    const [busy, setBusy] = useState(false);
+    const save = async () => {
+        setBusy(true);
+        try {
+            const r = await api('/api/admin/moderation', { action: 'message', accountId: target.accountId || undefined, discordId: target.discordId, body: text.trim() });
+            toast(r.delivery?.dm === 'sent' ? t('Message sent and logged.') : t("Message saved and logged, but the DM couldn't be delivered."), 'success');
+            onDone();
+        } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
+    };
+    return html`<${Modal} open=${true} onClose=${onClose} size="sm" title=${t('Message {name}', { name: target.name })}
+        subtitle=${t('Sent as a Discord DM and shown in their market notifications, signed with your name. Posted in the moderation log.')}
+        footer=${html`<${Button} variant="ghost" onClick=${onClose}>${t('Cancel')}<//>
+            <${Button} icon="send" busy=${busy} disabled=${!text.trim()} onClick=${save}>${t('Send message')}<//>`}>
+        <textarea value=${text} rows="4" maxLength="1500" onChange=${(e) => setText(e.target.value)} className="input" placeholder=${t('Your message')}></textarea>
+        <p className="text-[11px] text-slate-500 mt-2">${t('For a formal warning, use "Propose a warning" instead: an admin decides.')}</p>
+    <//>`;
+}
+
+function ProposeWarningDialog({ target, onClose, onDone }) {
+    const [text, setText] = useState('');
+    const [note, setNote] = useState('');
+    const [busy, setBusy] = useState(false);
+    const save = async () => {
+        setBusy(true);
+        try {
+            await api('/api/admin/moderation', { action: 'propose', accountId: target.accountId || undefined, discordId: target.discordId, body: text.trim(), note: note.trim() });
+            toast(t('Warning proposed. The admins have been told; nothing is sent to {name} until one approves it.', { name: target.name }), 'success');
+            onDone();
+        } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
+    };
+    return html`<${Modal} open=${true} onClose=${onClose} size="sm" title=${t('Propose a warning: {name}', { name: target.name })}
+        subtitle=${t('An admin approves or rejects it. Approved, it is sent as a formal market warning and counts towards the warning policy (3 warnings: automatic ban).')}
+        footer=${html`<${Button} variant="ghost" onClick=${onClose}>${t('Cancel')}<//>
+            <${Button} variant="danger" icon="message-square-warning" busy=${busy} disabled=${!text.trim()} onClick=${save}>${t('Propose warning')}<//>`}>
+        <label className="block"><span className="field-label">${t('The warning (they will read this)')}</span>
+            <textarea value=${text} rows="4" maxLength="1500" onChange=${(e) => setText(e.target.value)} className="input"
+                placeholder=${t('What they did and what happens if it continues')}></textarea></label>
+        <label className="block mt-3"><span className="field-label">${t('Note for the admins (optional, they never see it)')}</span>
+            <textarea value=${note} rows="2" maxLength="1000" onChange=${(e) => setNote(e.target.value)} className="input"
+                placeholder=${t('What happened, order number, screenshots in Discord…')}></textarea></label>
+    <//>`;
+}
+
+// One proposed warning. Admins (staff): approve (optionally reworded) or reject. The seller who proposed it: withdraw.
+function ProposalItem({ p, staff, userId, showTarget = false, onChanged }) {
+    const [text, setText] = useState(p.body);
+    const [busy, setBusy] = useState(false);
+    const decide = async (decision) => {
+        let note = '';
+        if (decision === 'reject') {
+            note = await ask({ title: 'Reject this proposed warning?', confirmLabel: 'Reject', message: `${p.proposed_by_name || 'The seller'} is told by DM. Nothing is sent to ${p.target_name || 'the user'}.`,
+                input: { required: false, placeholder: 'Optional note for the seller who proposed it' } });
+            if (note === false) return;
+        }
+        setBusy(true);
+        try {
+            const r = await api('/api/admin/moderation', { action: 'decide', proposalId: p.id, decision, body: decision === 'approve' ? text.trim() : undefined, note: note || undefined });
+            toast(decision === 'approve' ? `Warning sent. ${deliveryText(r.delivery)}` : 'Proposal rejected. The seller was told.', 'success');
+            if (r.autoBan) toast(`That reached the warning policy: ${p.target_name || 'they'} got an automatic ${r.autoBan.step === 1 ? 'one-week' : 'PERMANENT'} market ban (DMed and logged).`, 'error');
+            onChanged?.();
+        } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
+    };
+    const withdraw = async () => {
+        setBusy(true);
+        try { await api('/api/admin/moderation', { action: 'withdraw', proposalId: p.id }); toast(t('Proposal withdrawn.'), 'success'); onChanged?.(); }
+        catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
+    };
+    const canDecide = staff && p.status === 'PENDING';
+    return html`<div className="p-3 rounded-2xl border border-amber-400/40 bg-amber-400/[0.06] space-y-2 text-sm">
+        <p className="font-bold text-amber-100 flex flex-wrap items-center gap-1.5"><${Icon} name="message-square-warning" className="w-4 h-4" />
+            ${staff ? 'Proposed warning' : proposalLabel(p.status)}
+            ${showTarget && html`<span>· <button type="button" onClick=${() => openLookup(p.discord_id)} className="underline decoration-dotted underline-offset-4 hover:text-white">${p.target_name || p.discord_id}</button></span>`}
+            <span className="text-xs font-normal opacity-70">· ${staff ? `by ${p.proposed_by_name || 'a seller'}, ` : ''}${timeAgo(p.created_at)}</span></p>
+        ${p.note && html`<p className="text-xs text-slate-300 whitespace-pre-line break-words">${staff ? 'Note from the seller:' : t('Note for the admins:')} ${p.note}</p>`}
+        ${canDecide ? html`
+            <textarea value=${text} rows="3" maxLength="1500" onChange=${(e) => setText(e.target.value)} className="input text-sm" aria-label="The warning they will read"></textarea>
+            <div className="flex flex-wrap justify-end gap-2">
+                <${Button} size="sm" variant="ghost" busy=${busy} onClick=${() => decide('reject')}>Reject<//>
+                <${Button} size="sm" variant="danger" icon="send" busy=${busy} disabled=${!text.trim()} onClick=${() => decide('approve')}>Approve & send warning<//>
+            </div>`
+        : html`<p className="text-xs text-slate-200 whitespace-pre-line break-words">${p.body}</p>
+            ${p.status === 'PENDING' && p.proposed_by === userId && html`<div className="flex justify-end"><${Button} size="sm" variant="ghost" icon="undo-2" busy=${busy} onClick=${withdraw}>${t('Withdraw')}<//></div>`}`}
+    </div>`;
+}
+
+// The seller's own proposed warnings (latest 10), under the Look up box.
+function MyProposals({ userId }) {
+    const [list, setList] = useState([]);
+    const load = useCallback(() => sb.from('warning_proposals').select('*').eq('proposed_by', userId).order('created_at', { ascending: false }).limit(10)
+        .then(({ data, error }) => setList(error ? [] : data || [])), [userId]);
+    useEffect(() => { load(); }, [load]);
+    if (!list.length) return null;
+    return html`<div className="space-y-2">
+        <p className="label text-slate-500">${t('Your proposed warnings')}</p>
+        ${list.map((p) => html`<${ProposalItem} key=${p.id} p=${p} staff=${false} userId=${userId} showTarget=${true} onChanged=${load} />`)}
+    </div>`;
+}
+
+// Moderation tab (admins and Community Managers): proposed warnings waiting for a decision.
+function ProposalsCard({ onCount, onChanged }) {
+    const [list, setList] = useState(null);
+    const load = useCallback(async () => {
+        const { data, error } = await sb.from('warning_proposals').select('*').eq('status', 'PENDING').order('created_at').limit(100);
+        const rows = error ? [] : data || [];
+        setList(rows); onCount?.(rows.length);
+    }, []);
+    useEffect(() => { load(); }, [load]);
+    if (!list?.length) return null;
+    return html`<div className="space-y-2">
+        <p className="label text-amber-200">Proposed warnings waiting for you (${list.length})</p>
+        <p className="text-[11px] text-slate-500">Sellers proposed these. Approve (you can reword it first) to send it as a market warning, or reject it. The seller is DMed either way.</p>
+        ${list.map((p) => html`<${ProposalItem} key=${p.id} p=${p} staff=${true} showTarget=${true} onChanged=${() => { load(); onChanged?.(); }} />`)}
+    </div>`;
 }
 
 // =========================================================================
@@ -2911,6 +3257,7 @@ function RewardsCard({ data, run }) {
 // Admin tools, one tap away on the desk's front page (instead of at the end of a scrolling tab bar).
 // Every seller: the theft reports (identify and warn culprits) and the alliance statistics. Admins also get their tools.
 const THEFT_TOOL = { tab: 'thefts', icon: 'shield-alert', get label() { return t('Theft reports'); }, get short() { return t('Thefts'); } };
+const PEOPLE_TOOL = { tab: 'people', icon: 'user-search', get label() { return t('Look up'); }, get short() { return t('Look up'); } };
 const ALLIANCES_TOOL = { tab: 'alliances', icon: 'chart-column', get label() { return t('Alliances'); } };
 // (The admin tools below stay in English, like the admin screens they open.)
 const ADMIN_TOOLS = [
@@ -2936,32 +3283,32 @@ function OrderTabButtons({ tab, setTab, tabs, counts }) {
 }
 
 // The desk's sections: Orders, then the tools this seller may use. Admins: everything. Community Managers:
-// everything but Sellers. Sellers: theft reports and alliances. Desktop: in the top bar; phones and tablets: a
+// everything but Sellers. Sellers: theft reports, look up and alliances. Desktop: in the top bar; phones and tablets: a
 // bottom bar, like the market site.
 const ORDERS_NAV = { tab: 'orders', icon: 'inbox', get label() { return t('Orders'); }, get short() { return t('Orders'); } };
 function deskNav(seller) {
     const tools = seller.is_admin ? ADMIN_TOOLS : seller.is_staff ? ADMIN_TOOLS.filter((x) => x.tab !== 'team') : [];
-    return [ORDERS_NAV, THEFT_TOOL, ALLIANCES_TOOL, ...tools];
+    return [ORDERS_NAV, THEFT_TOOL, PEOPLE_TOOL, ALLIANCES_TOOL, ...tools];
 }
 const navActive = (item, tab, orderTab) => (item.tab === 'orders' ? orderTab : tab === item.tab);
-function TopNav({ items, tab, orderTab, theftBadge, onGo }) {
+function TopNav({ items, tab, orderTab, badges = {}, onGo }) {
     return html`<nav aria-label=${t('Seller desk')} className="hidden lg:flex items-center gap-1 ml-4 min-w-0">
         ${items.map((it) => html`<button key=${it.tab} onClick=${() => onGo(it.tab)} aria-current=${navActive(it, tab, orderTab) ? 'page' : undefined}
             title=${it.label} aria-label=${it.label}
             className=${`relative px-3 py-2 rounded-full text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-colors ${navActive(it, tab, orderTab) ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'}`}>
             <${Icon} name=${it.icon} className="w-4 h-4 shrink-0" /><span className=${items.length > 4 ? 'hidden 2xl:inline' : items.length > 3 ? 'hidden xl:inline' : ''}>${it.label}</span>
-            ${it.tab === 'thefts' && theftBadge > 0 && html`<span className="text-[10px] min-w-4 px-1 rounded-full bg-rose-500 text-white">${theftBadge}</span>`}
+            ${badges[it.tab] > 0 && html`<span className=${`text-[10px] min-w-4 px-1 rounded-full text-white ${it.tab === 'mod' ? 'bg-amber-500' : 'bg-rose-500'}`}>${badges[it.tab]}</span>`}
         </button>`)}
     </nav>`;
 }
-function BottomNav({ items, tab, orderTab, theftBadge, onGo }) {
+function BottomNav({ items, tab, orderTab, badges = {}, onGo }) {
     return html`<nav aria-label=${t('Seller desk')} className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-page/95 backdrop-blur border-t border-slate-800 flex px-1 pb-[env(safe-area-inset-bottom)]">
         ${items.map((it) => {
             const on = navActive(it, tab, orderTab);
             return html`<button key=${it.tab} onClick=${() => onGo(it.tab)} aria-current=${on ? 'page' : undefined}
                 className=${`flex-1 min-w-0 flex flex-col items-center gap-1 py-2 text-[10px] font-bold ${on ? 'text-white' : 'text-slate-500'}`}>
                 <span className="relative"><${Icon} name=${it.icon} className="w-5 h-5" />
-                    ${it.tab === 'thefts' && theftBadge > 0 && html`<span className="absolute -top-1 -right-2 min-w-4 h-4 px-0.5 rounded-full bg-rose-500 text-white text-[9px] flex items-center justify-center">${theftBadge}</span>`}
+                    ${badges[it.tab] > 0 && html`<span className=${`absolute -top-1 -right-2 min-w-4 h-4 px-0.5 rounded-full text-white text-[9px] flex items-center justify-center ${it.tab === 'mod' ? 'bg-amber-500' : 'bg-rose-500'}`}>${badges[it.tab]}</span>`}
                 </span><span className="truncate max-w-full px-0.5">${it.short || it.label}</span>
             </button>`;
         })}
@@ -3359,7 +3706,8 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
         ${theft && html`<div className="rounded-xl border border-slate-800 bg-slate-900/60 p-2.5 space-y-1.5">
             <p className="label text-slate-500">${!named.length ? t('Culprit') : report.record_cleared_at ? t('Culprits ({n}) · warning removed from record', { n: named.length }) : t('Culprits ({n}) · warned', { n: named.length })}</p>
             ${named.length ? html`<ul className="space-y-1">${named.map((c) => html`<li key=${c.id} className="text-xs text-slate-200 flex flex-wrap items-center gap-x-2">
-                    <${Icon} name="user-x" className="w-3.5 h-3.5 text-rose-300" /><b>${c.name || t('Discord user')}</b>
+                    <${Icon} name="user-x" className="w-3.5 h-3.5 text-rose-300" /><button type="button" onClick=${() => openLookup(c.discord_id)} title=${t('Full record')}
+                        className="font-bold underline decoration-dotted decoration-slate-500 underline-offset-4 hover:text-sky-300">${c.name || t('Discord user')}</button>
                     <span className="font-mono text-slate-400">${c.discord_id}</span>
                     ${c.added_by_name && html`<span className="text-slate-500">· ${t('by {name}', { name: c.added_by_name })}${c.created_at ? `, ${timeAgo(c.created_at)}` : ''}</span>`}
                 </li>`)}</ul>`

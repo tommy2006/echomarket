@@ -510,7 +510,7 @@ function describeEvent(ev) {
 }
 // Admin messages and seller replies, shaped like order events for the inbox.
 const asInboxItem = {
-    market: (m) => ({ id: 'mm' + m.id, created_at: m.created_at, kind: m.kind === 'warning' ? 'ADMIN_WARNING' : 'ADMIN_INFO',
+    market: (m) => ({ id: 'mm' + m.id, created_at: m.created_at, kind: m.kind === 'warning' ? 'ADMIN_WARNING' : m.source === 'seller' ? 'SELLER_INFO' : 'ADMIN_INFO',
         order_id: null, actor_id: null, actor_name: m.sent_by_name || t('Market Admins'), message: m.body }),
     order: (m) => ({ id: 'om' + m.id, created_at: m.created_at, kind: 'SELLER_MESSAGE', order_id: m.order_id,
         actor_id: m.author_id, actor_name: `${m.author_name} · ${t('seller team')}`, message: m.body })
@@ -519,6 +519,7 @@ function describe(ev) {
     switch (ev.kind) {
         case 'ADMIN_WARNING': return t('⚠️ Warning from the Market Admins: {message}', { message: ev.message });
         case 'ADMIN_INFO': return t('📣 Message from the Market Admins: {message}', { message: ev.message });
+        case 'SELLER_INFO': return t('📣 Message from the seller team: {message}', { message: ev.message });
         case 'SELLER_MESSAGE': return t('{ref}: the seller team wrote "{message}"', { ref: ev.order_id, message: ev.message });
         case 'CLAIMED': return `${ev.order_id}: ${ev.message ? tx(ev.message) : t('A seller took your order.')}`;
         case 'RELEASED': return /stopped delivering/.test(ev.message || '') ? `${ev.order_id}: ${tx(ev.message)}` : t('{ref}: the seller released it — waiting for another seller.', { ref: ev.order_id });
@@ -766,7 +767,7 @@ function HomeView({ session, account, orders, airlines, activeOrders, inbox, spe
             meta=${`${a.created_by_name || t('Market Admins')} · ${timeAgo(a.created_at)}`} />`)}
         ${adminNotices.map((m) => html`<${Notice} key=${m.id} id=${'msg' + m.id} warning=${m.kind === 'warning'}
             icon=${m.kind === 'warning' ? 'triangle-alert' : 'megaphone'}
-            title=${m.kind === 'warning' ? t('Warning from the Market Admins') : t('Message from the Market Admins')} body=${m.body}
+            title=${m.kind === 'warning' ? t('Warning from the Market Admins') : m.source === 'seller' ? t('Message from the seller team') : t('Message from the Market Admins')} body=${m.body}
             meta=${`${m.sent_by_name || t('Market Admins')} · ${timeAgo(m.created_at)} · ${t('also in your notifications 🔔')}`} />`)}
 
         ${guide}

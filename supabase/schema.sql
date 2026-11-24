@@ -772,6 +772,36 @@ drop policy if exists "missing culprits: seller read" on public.missing_report_c
 create policy "missing culprits: seller read" on public.missing_report_culprits
     for select to authenticated using (public.is_seller());
 grant select on public.missing_report_culprits to authenticated;
+
+-- Warnings an ordinary seller proposes from the desk (seller/api/admin/moderation.js, 'propose'). Nothing reaches
+-- the person until a Market Admin or Community Manager approves it: then it is sent as a normal market warning
+-- (market_messages, message_id) and counts towards the warning policy. Sellers read them (the person's record).
+create table if not exists public.warning_proposals (
+    id               bigint generated always as identity primary key,
+    discord_id       text not null,
+    account_id       uuid references public.accounts(id) on delete set null,
+    target_name      text,
+    body             text not null,          -- the warning as they would read it (the admin may reword it)
+    note             text,                   -- for the admins only: what happened, evidence
+    proposed_by      uuid references public.accounts(id) on delete set null,
+    proposed_by_name text,
+    status           text not null default 'PENDING' check (status in ('PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN')),
+    decided_by       uuid references public.accounts(id) on delete set null,
+    decided_by_name  text,
+    decided_at       timestamptz,
+    decision_note    text,
+    message_id       bigint references public.market_messages(id) on delete set null,
+    created_at       timestamptz not null default now()
+);
+create index if not exists warning_proposals_discord_idx on public.warning_proposals (discord_id, created_at desc);
+create index if not exists warning_proposals_status_idx on public.warning_proposals (status, created_at);
+alter table public.warning_proposals enable row level security;
+drop policy if exists "warning proposals: seller read" on public.warning_proposals;
+create policy "warning proposals: seller read" on public.warning_proposals
+    for select to authenticated using (public.is_seller());
+grant select on public.warning_proposals to authenticated;
+revoke insert, update, delete, truncate, references, trigger on public.warning_proposals from authenticated;
+revoke all on public.warning_proposals from anon;
 drop policy if exists "order messages: buyer or seller read" on public.order_messages;
 create policy "order messages: buyer or seller read" on public.order_messages
     for select to authenticated using (buyer_id = auth.uid() or public.is_seller());
