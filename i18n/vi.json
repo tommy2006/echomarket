@@ -349,6 +349,7 @@
   "Each gets the automatic ban for their step (one week, or permanent after an earlier automatic ban), a DM and the Market Banned role. Every ban is logged in the moderation channel.": "Mỗi người nhận lệnh cấm tự động theo mức của mình (một tuần, hoặc vĩnh viễn nếu đã từng bị cấm tự động), một tin nhắn DM và vai trò Market Banned. Mọi lệnh cấm đều được ghi vào kênh kiểm duyệt.",
   "Each order is sold as your airline in its alliance": "Mỗi đơn được bán dưới hãng của bạn trong liên minh của đơn đó",
   "Each order line shows its level, e.g. 70% of the list price. List every aircraft at that level.": "Mỗi dòng đơn hiển thị mức giá, ví dụ 70% giá niêm yết. Hãy đăng mọi máy bay ở mức đó.",
+  "Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record).": "Mỗi người tự động nhận một cảnh cáo của chợ (DM Discord, ghi vào kênh kiểm duyệt, vào hồ sơ kỷ luật).",
   "Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record). The buyer never learns who it was.": "Mỗi người tự động nhận một cảnh cáo của chợ (DM Discord, ghi vào kênh kiểm duyệt, vào hồ sơ kỷ luật). Người mua không bao giờ biết đó là ai.",
   "Each seller records only what they listed themselves; the buyer sees the split per airline.": "Mỗi người bán chỉ ghi lại số mình tự đăng; người mua thấy phần chia theo từng hãng bay.",
   "Earlier sellers:": "Những người bán trước:",

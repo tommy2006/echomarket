@@ -259,7 +259,7 @@ export default {
  "Each buyer is notified right away. Only take what you can deliver.": "Agad na aabisuhan ang bawat buyer. Kunin lang ang kaya mong i-deliver.",
  "Each gets the automatic ban for their step (one week, or permanent after an earlier automatic ban), a DM and the Market Banned role. Every ban is logged in the moderation channel.": "Bawat isa ay makakatanggap ng awtomatikong ban ayon sa kanilang hakbang (isang linggo, o permanente kung nagkaroon na ng awtomatikong ban), isang DM at ang Market Banned role. Naitatala ang bawat ban sa moderation channel.",
  "Each order is sold as your airline in its alliance": "Bawat order ay ibebenta bilang airline mo sa alliance nito",
- "Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record). The buyer never learns who it was.": "Bawat tao ay awtomatikong makakatanggap ng market warning (Discord DM, nakatala sa moderation channel, nasa disciplinary record nila). Hindi kailanman malalaman ng mamimili kung sino.",
+ "Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record).": "Bawat tao ay awtomatikong makakatanggap ng market warning (Discord DM, nakatala sa moderation channel, nasa disciplinary record nila).",
  "Earlier sellers:": "Mga naunang nagbebenta:",
  "Earlier: {list}": "Dati: {list}",
  "Echo Market": "Echo Market",

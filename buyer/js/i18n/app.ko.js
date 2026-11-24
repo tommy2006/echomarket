@@ -259,7 +259,7 @@ export default {
  "Each buyer is notified right away. Only take what you can deliver.": "각 구매자에게 바로 알림이 갑니다. 배달할 수 있는 만큼만 받으세요.",
  "Each gets the automatic ban for their step (one week, or permanent after an earlier automatic ban), a DM and the Market Banned role. Every ban is logged in the moderation channel.": "각자 단계에 맞는 자동 차단(1주, 또는 이전 자동 차단 이후라면 영구)과 DM, Market Banned 역할을 받습니다. 모든 차단은 관리 채널에 기록됩니다.",
  "Each order is sold as your airline in its alliance": "각 주문은 해당 동맹의 내 항공사로 판매됩니다",
- "Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record). The buyer never learns who it was.": "각 사람은 자동으로 마켓 경고를 받아요 (Discord DM, 관리 채널 기록, 징계 기록). 구매자는 누구인지 알 수 없어요.",
+ "Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record).": "각 사람은 자동으로 마켓 경고를 받아요 (Discord DM, 관리 채널 기록, 징계 기록).",
  "Earlier sellers:": "이전 판매자:",
  "Earlier: {list}": "이전: {list}",
  "Echo Market": "Echo Market",

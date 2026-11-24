@@ -259,7 +259,7 @@
     "Each buyer is notified right away. Only take what you can deliver.",
     "Each gets the automatic ban for their step (one week, or permanent after an earlier automatic ban), a DM and the Market Banned role. Every ban is logged in the moderation channel.",
     "Each order is sold as your airline in its alliance",
-    "Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record). The buyer never learns who it was.",
+    "Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record).",
     "Earlier sellers:",
     "Earlier: {list}",
     "Echo Market",

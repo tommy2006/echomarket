@@ -259,7 +259,7 @@ export default {
  "Each buyer is notified right away. Only take what you can deliver.": "Setiap pembeli langsung diberi tahu. Ambil hanya yang bisa kamu kirim.",
  "Each gets the automatic ban for their step (one week, or permanent after an earlier automatic ban), a DM and the Market Banned role. Every ban is logged in the moderation channel.": "Masing-masing mendapat larangan otomatis sesuai tahapnya (satu minggu, atau permanen setelah larangan otomatis sebelumnya), DM, dan peran Market Banned. Setiap larangan dicatat di saluran moderasi.",
  "Each order is sold as your airline in its alliance": "Setiap pesanan dijual sebagai maskapaimu di aliansinya",
- "Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record). The buyer never learns who it was.": "Setiap orang mendapat peringatan pasar otomatis (DM Discord, dicatat di channel moderasi, masuk catatan disiplin). Pembeli tidak pernah tahu siapa pelakunya.",
+ "Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record).": "Setiap orang mendapat peringatan pasar otomatis (DM Discord, dicatat di channel moderasi, masuk catatan disiplin).",
  "Earlier sellers:": "Penjual sebelumnya:",
  "Earlier: {list}": "Sebelumnya: {list}",
  "Echo Market": "Echo Market",

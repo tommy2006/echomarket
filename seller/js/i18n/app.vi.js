@@ -259,7 +259,7 @@ export default {
  "Each buyer is notified right away. Only take what you can deliver.": "Mỗi người mua được báo ngay. Chỉ nhận những gì bạn giao được.",
  "Each gets the automatic ban for their step (one week, or permanent after an earlier automatic ban), a DM and the Market Banned role. Every ban is logged in the moderation channel.": "Mỗi người nhận lệnh cấm tự động theo mức của mình (một tuần, hoặc vĩnh viễn nếu đã từng bị cấm tự động), một tin nhắn DM và vai trò Market Banned. Mọi lệnh cấm đều được ghi vào kênh kiểm duyệt.",
  "Each order is sold as your airline in its alliance": "Mỗi đơn được bán dưới hãng của bạn trong liên minh của đơn đó",
- "Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record). The buyer never learns who it was.": "Mỗi người tự động nhận một cảnh cáo của chợ (DM Discord, ghi vào kênh kiểm duyệt, vào hồ sơ kỷ luật). Người mua không bao giờ biết đó là ai.",
+ "Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record).": "Mỗi người tự động nhận một cảnh cáo của chợ (DM Discord, ghi vào kênh kiểm duyệt, vào hồ sơ kỷ luật).",
  "Earlier sellers:": "Những người bán trước:",
  "Earlier: {list}": "Trước đó: {list}",
  "Echo Market": "Echo Market",

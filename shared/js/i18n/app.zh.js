@@ -259,7 +259,7 @@ export default {
  "Each buyer is notified right away. Only take what you can deliver.": "每位买家都会立即收到通知。只接你能交付的订单。",
  "Each gets the automatic ban for their step (one week, or permanent after an earlier automatic ban), a DM and the Market Banned role. Every ban is logged in the moderation channel.": "每人都会按所处阶段获得自动封禁（一周，或在之前已有自动封禁后为永久），并收到私信和 Market Banned 身份组。每次封禁都会记录在管理频道。",
  "Each order is sold as your airline in its alliance": "每个订单都以你在该联盟的航空公司出售",
- "Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record). The buyer never learns who it was.": "每个人都会自动收到一次市场警告（Discord 私信、记录在管理频道、计入纪律记录）。买家永远不会知道是谁。",
+ "Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record).": "每个人都会自动收到一次市场警告（Discord 私信、记录在管理频道、计入纪律记录）。",
  "Earlier sellers:": "之前的卖家：",
  "Earlier: {list}": "之前：{list}",
  "Echo Market": "Echo Market",

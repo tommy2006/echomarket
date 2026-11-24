@@ -3728,7 +3728,7 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
             ${report.status === 'CONFIRMED' && named.length > 0 && canClose && html`<${Button} size="sm" variant="secondary" icon="shield-check" className="ml-auto" onClick=${() => setClearing(true)}>${t('Clear theft')}<//>`}
         </div>`}
         ${theft && warning && html`<div className="pt-2 border-t border-slate-800 space-y-2">
-            <p className="text-xs text-slate-300">${t('Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record). The buyer never learns who it was.')}</p>
+            <p className="text-xs text-slate-300">${t('Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record).')}</p>
             <${CulpritInputs} ids=${warnIds} setIds=${setWarnIds} />
             ${report.investigating && html`<label className="flex items-start gap-2 text-xs text-slate-200 cursor-pointer">
                 <input type="checkbox" checked=${closeIt} onChange=${(e) => setCloseIt(e.target.checked)} className="mt-0.5 accent-rose-400" />

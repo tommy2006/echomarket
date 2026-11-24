@@ -259,7 +259,7 @@ export default {
  "Each buyer is notified right away. Only take what you can deliver.": "প্রত্যেক ক্রেতাকে সঙ্গে সঙ্গে জানানো হয়। যতটা দিতে পারবেন ততটাই নিন।",
  "Each gets the automatic ban for their step (one week, or permanent after an earlier automatic ban), a DM and the Market Banned role. Every ban is logged in the moderation channel.": "প্রত্যেকে তার ধাপ অনুযায়ী স্বয়ংক্রিয় ব্যান পাবে (এক সপ্তাহ, অথবা আগের স্বয়ংক্রিয় ব্যানের পরে স্থায়ী), একটি DM এবং Market Banned রোল। প্রতিটি ব্যান মডারেশন চ্যানেলে লগ করা হয়।",
  "Each order is sold as your airline in its alliance": "প্রতিটি অর্ডার তার জোটে থাকা আপনার এয়ারলাইন হিসেবে বিক্রি হয়",
- "Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record). The buyer never learns who it was.": "প্রত্যেকে একটি স্বয়ংক্রিয় মার্কেট সতর্কবার্তা পান (Discord DM, মডারেশন চ্যানেলে লগ, শৃঙ্খলা রেকর্ডে)। ক্রেতা কখনো জানতে পারেন না কে ছিল।",
+ "Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record).": "প্রত্যেকে একটি স্বয়ংক্রিয় মার্কেট সতর্কবার্তা পান (Discord DM, মডারেশন চ্যানেলে লগ, শৃঙ্খলা রেকর্ডে)।",
  "Earlier sellers:": "আগের বিক্রেতারা:",
  "Earlier: {list}": "আগে: {list}",
  "Echo Market": "Echo Market",

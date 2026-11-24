@@ -349,6 +349,7 @@
   "Each gets the automatic ban for their step (one week, or permanent after an earlier automatic ban), a DM and the Market Banned role. Every ban is logged in the moderation channel.": "প্রত্যেকে তার ধাপ অনুযায়ী স্বয়ংক্রিয় ব্যান পাবে (এক সপ্তাহ, অথবা আগের স্বয়ংক্রিয় ব্যানের পরে স্থায়ী), একটি DM এবং Market Banned রোল। প্রতিটি ব্যান মডারেশন চ্যানেলে লগ করা হয়।",
   "Each order is sold as your airline in its alliance": "প্রতিটি অর্ডার তার জোটে থাকা আপনার এয়ারলাইন হিসেবে বিক্রি হয়",
   "Each order line shows its level, e.g. 70% of the list price. List every aircraft at that level.": "প্রতিটি অর্ডার লাইনে তার স্তর দেখায়, যেমন লিস্ট মূল্যের 70%। প্রতিটি বিমান ওই স্তরে লিস্ট করুন।",
+  "Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record).": "প্রত্যেকে একটি স্বয়ংক্রিয় মার্কেট সতর্কবার্তা পান (Discord DM, মডারেশন চ্যানেলে লগ, শৃঙ্খলা রেকর্ডে)।",
   "Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record). The buyer never learns who it was.": "প্রত্যেকে একটি স্বয়ংক্রিয় মার্কেট সতর্কবার্তা পান (Discord DM, মডারেশন চ্যানেলে লগ, শৃঙ্খলা রেকর্ডে)। ক্রেতা কখনো জানতে পারেন না কে ছিল।",
   "Each seller records only what they listed themselves; the buyer sees the split per airline.": "প্রত্যেক বিক্রেতা শুধু নিজে যা লিস্ট করেছেন তা লেখেন; ক্রেতা এয়ারলাইন অনুযায়ী ভাগ দেখেন।",
   "Earlier sellers:": "আগের বিক্রেতারা:",
