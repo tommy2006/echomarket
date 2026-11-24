@@ -10,6 +10,8 @@
 //             'unrank' { sellerId, unranked, note }: move a seller off (or back onto) the leaderboard. Unranked
 //             sellers are listed separately and are left out of the Sellers' Cup and the activity alerts.
 //             'vacation-grant' { sellerId, days, note }: Lead Ambassador or Alliance Leader only (lib/vacation.js).
+//             'seller-announce' { title, body } / 'seller-announce-delete' { id }: pop-up messages for every seller
+//             (table seller_announcements; the desk shows each once as a pop-up, and as a banner until deleted).
 //   Every seller, for themselves: view 'me' (their profile statistics and vacation, lib/profile.js),
 //             action 'vacation-start' { days | all: true }, 'vacation-end', 'vacation-seen'.
 //
@@ -94,6 +96,21 @@ export default handler(['POST'], async (req, res) => {
     requireAdminTraining(me);
     if (input.view === 'coverage') return res.json(await divisionCoverage(days));
     if (input.action === 'vacation-grant') return res.json(await grantVacation(account, me, input));
+    if (input.action === 'seller-announce' || input.action === 'seller-announce-delete') {
+        const db = admin();
+        const ready = (error) => { if (error) throw new HttpError(503, /seller_announcements|relation|schema cache/i.test(error.message || '') ? 'Seller announcements need a database update: re-run supabase/schema.sql.' : error.message); };
+        if (input.action === 'seller-announce-delete') {
+            const { error } = await db.from('seller_announcements').delete().eq('id', Number(input.id) || 0);
+            ready(error);
+            return res.json({ ok: true });
+        }
+        const text = String(input.body || '').trim().slice(0, 1500);
+        if (!text) throw new HttpError(400, 'Write the message first.');
+        const title = String(input.title || '').replace(/\s+/g, ' ').trim().slice(0, 100) || null;
+        const { data, error } = await db.from('seller_announcements').insert({ title, body: text, created_by: account.id, created_by_name: accountName(account) }).select().single();
+        ready(error);
+        return res.json({ ok: true, announcement: data });
+    }
     if (input.action === 'cup-start') return res.json({ ok: true, cup: await startCup(account, input) });
     if (input.action === 'cup-cancel') return res.json({ ok: true, cup: await cancelCup(account, input.reason) });
     if (input.action === 'cup-disqualify') return res.json({ ok: true, cup: await disqualify(account, input.sellerId) });

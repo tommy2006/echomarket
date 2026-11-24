@@ -159,7 +159,7 @@ const exhibits = () => [
             t('Any seller can warn culprits later from <b>Theft reports</b> on the front page.')
         ],
         detail: [
-            [t('Confirm'), t('<b>Theft confirmed</b> → I know who: add one or more Discord IDs (right-click the user → Copy User ID). Each gets an automatic warning: DM, moderation log, disciplinary record. The buyer never learns who.')],
+            [t('Confirm'), t('<b>Theft confirmed</b> → I know who: add one or more Discord IDs (right-click the user → Copy User ID). Each gets an automatic warning: DM, moderation log, disciplinary record.')],
             [t('Not sure yet'), t('Choose <b>Under investigation</b>. Found them later? <b>Identify & warn culprits</b>. Never found? Close the investigation.')],
             [t('Not a theft'), t('Tell the buyer what you found, e.g. the planes are still listed.')],
             [t('Clear theft'), t('Once the culprits re-listed the planes for the buyer (checked in-game), clear it: the buyer is told to buy them.')]

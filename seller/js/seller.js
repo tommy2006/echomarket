@@ -33,7 +33,8 @@ const listStillToBuy = (order) => orderLines(order).reduce((sum, it) => sum + (N
 const LS_SELL_AS = 'echo_seller_airline_v2';
 const CAUTION_TEXT = 'This buyer is on the alert list. Be cautious and check with the admins if necessary when taking this order.';
 const LS_SELLER_TOUR = 'echo_seller_tour_done_v1:';   // + user id
-const LS_TOP_VACATION_SEEN = 'echo_top_vacation_seen_v1';   // ids of "a big seller is on vacation" pop-ups already shown
+const LS_TOP_VACATION_SEEN = 'echo_top_vacation_seen_v1';
+const LS_SELLER_NOTICES_SEEN = 'echo_seller_announcements_seen_v1';   // admin pop-ups for sellers already shown   // ids of "a big seller is on vacation" pop-ups already shown
 
 // First-time walkthrough of the seller desk (same look as the buyer site's). Targets: data-tour="…".
 // Step texts are English keys: GuidedTour shows them in the chosen language (tx).
@@ -242,6 +243,10 @@ function App() {
     // Look up tab: the Discord ID asked for from elsewhere on the desk (openLookup), n = a new request each time.
     const [lookupReq, setLookupReq] = useState(null);
     const [pendingProposals, setPendingProposals] = useState(0);   // admins: proposed warnings waiting
+    // Pop-up messages from the admins to every seller (Sellers tab → Announcements): once each, banner until deleted.
+    const [sellerNotices, setSellerNotices] = useState([]);
+    const [noticesSeen, setNoticesSeen] = useState(() => store.get(LS_SELLER_NOTICES_SEEN, []) || []);
+    const seeNotice = (id) => { const next = [...noticesSeen.filter((x) => x !== id), id].slice(-100); setNoticesSeen(next); store.set(LS_SELLER_NOTICES_SEEN, next); };
 
     const userId = session?.user?.id;
     const roleChecked = useRef(false);   // seller role re-checked at least once per visit
@@ -320,6 +325,8 @@ function App() {
             sb.from('market_settings').select('value').eq('key', 'top_vacation_alert').maybeSingle()
         ]);
         setTopVacation(tva.data?.value || null);
+        sb.from('seller_announcements').select('*').order('created_at', { ascending: false }).limit(20)
+            .then(({ data, error }) => setSellerNotices(error ? [] : data || []));   // (empty until schema.sql has the table)
         if (me.is_staff) sb.from('warning_proposals').select('id').eq('status', 'PENDING').limit(200)
             .then(({ data, error }) => setPendingProposals(error ? 0 : (data || []).length));
         setCulprits(cul.data || []);   // (empty until schema.sql has the table)
@@ -383,6 +390,10 @@ function App() {
                     toast(t('💬 New message from the buyer of {ref}', { ref: p.new.order_id }), 'info');
                     notifyBrowser(t('Echo Market: buyer message'), p.new.body.slice(0, 120), 'om' + p.new.id);
                 }
+            })
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'seller_announcements' }, (p) => {
+                if (p.eventType === 'DELETE') setSellerNotices((l) => l.filter((a) => a.id !== p.old.id));
+                else if (p.eventType === 'INSERT') setSellerNotices((l) => [p.new, ...l.filter((a) => a.id !== p.new.id)]);
             })
             .on('postgres_changes', { event: '*', schema: 'public', table: 'order_flags' }, (p) => {
                 setFlags((f) => {
@@ -716,6 +727,7 @@ function App() {
             ${orderTab && html`
             <${SellerGreeting} account=${account} now=${now} open=${orders.filter(tabs.open.fn)} mine=${counts.mine}
                 unreadOrders=${orders.filter((o) => unreadOf(o.id) > 0).length} onShowUnread=${showUnread} />
+            ${sellerNotices.map((a) => html`<${SellerNotice} key=${a.id} a=${a} />`)}
             <${CupBanner} userId=${userId} />
             <${OrderTabButtons} tab=${tab} setTab=${setTab} tabs=${tabs} counts=${counts} />
             ${reportsToCheck.length > 0 && html`<div className="p-4 rounded-2xl border border-rose-500/40 bg-rose-500/[0.07] space-y-2">
@@ -852,6 +864,14 @@ function App() {
             }} />`}
 
         ${vacationNews && !tourOpen && html`<${GetawayModal} news=${vacationNews} onClose=${() => closeNews(false)} onProfile=${() => closeNews(true)} />`}
+        ${(() => {
+            const next = !tourOpen && !vacationNews && !topAlert ? [...sellerNotices].reverse().find((a) => !noticesSeen.includes(a.id)) : null;
+            return next && html`<${Modal} open=${true} onClose=${() => seeNotice(next.id)} size="sm"
+                title=${next.title || t('📣 Notice from the Market Admins')} subtitle=${`${next.created_by_name || t('Market Admins')} · ${timeAgo(next.created_at)}`}
+                footer=${html`<${Button} onClick=${() => seeNotice(next.id)}>${t('Got it')}<//>`}>
+                <p className="text-sm text-slate-200 whitespace-pre-line break-words leading-relaxed">${next.body}</p>
+            <//>`;
+        })()}
         ${topAlert && !vacationNews && !tourOpen && html`<${TopVacationModal} alert=${topAlert} onClose=${closeTopAlert}
             onQueue=${() => { closeTopAlert(); closeDetail(); setTab('open'); window.scrollTo(0, 0); }} />`}
         ${tourOpen && html`<${GuidedTour} steps=${SELLER_TOUR} label=${t('Seller desk tour')} name=${account?.display_name || account?.discord_username || ''}
@@ -1928,10 +1948,70 @@ function SellersTab({ userId, onOpenOrder }) {
     const [part, setPart] = useState('leaderboard');
     return html`<section className="space-y-3">
         <div className="flex p-1 rounded-full bg-slate-900 border border-slate-800 self-start w-max">
-            ${[['leaderboard', 'Leaderboard', 'trophy'], ['divisions', 'Divisions', 'layout-grid'], ['cup', "Sellers' Cup", 'swords']].map(([k, label, icon]) => html`<button key=${k} onClick=${() => setPart(k)} aria-pressed=${part === k}
+            ${[['leaderboard', 'Leaderboard', 'trophy'], ['divisions', 'Divisions', 'layout-grid'], ['cup', "Sellers' Cup", 'swords'], ['announce', 'Announcements', 'megaphone']].map(([k, label, icon]) => html`<button key=${k} onClick=${() => setPart(k)} aria-pressed=${part === k}
                 className=${`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold ${part === k ? 'bg-white text-slate-950' : 'text-slate-400 hover:text-white'}`}><${Icon} name=${icon} className="w-3.5 h-3.5" />${label}</button>`)}
         </div>
-        ${part === 'cup' ? html`<${CupAdmin} userId=${userId} />` : part === 'divisions' ? html`<${DivisionCoverage} />` : html`<${SellerStats} userId=${userId} onOpenOrder=${onOpenOrder} />`}
+        ${part === 'announce' ? html`<${SellerAnnouncementsAdmin} />` : part === 'cup' ? html`<${CupAdmin} userId=${userId} />` : part === 'divisions' ? html`<${DivisionCoverage} />` : html`<${SellerStats} userId=${userId} onOpenOrder=${onOpenOrder} />`}
+    </section>`;
+}
+
+// Sellers tab → Announcements (admins): pop-up messages for every seller, like the buyers' announcements.
+function SellerAnnouncementsAdmin() {
+    const [items, setItems] = useState(null);
+    const [title, setTitle] = useState('');
+    const [text, setText] = useState('');
+    const [busy, setBusy] = useState(false);
+    const load = useCallback(() => sb.from('seller_announcements').select('*').order('created_at', { ascending: false }).limit(50)
+        .then(({ data }) => setItems(data || [])), []);
+    useEffect(() => { load(); }, [load]);
+    const run = async (payload, msg) => {
+        try { await api('/api/admin/sellers', payload); toast(msg, 'success'); load(); return true; }
+        catch (err) { toast(err.message, 'error'); return false; }
+    };
+    const post = async () => {
+        setBusy(true);
+        if (await run({ action: 'seller-announce', title: title.trim(), body: text.trim() }, 'Posted. Sellers see it as a pop-up the next time they open the desk (live for those online).')) { setTitle(''); setText(''); }
+        setBusy(false);
+    };
+    return html`<section className="card p-4 space-y-3">
+        <div><p className="font-bold text-white flex items-center gap-2"><${Icon} name="megaphone" className="w-4 h-4" /> Announcements to sellers</p>
+            <p className="text-xs text-slate-400 mt-0.5">A pop-up for every seller on the desk (once each), and a banner on their Orders page until you delete it. Buyers never see these (their announcements are under Community).</p></div>
+        <input value=${title} maxLength="100" onChange=${(e) => setTitle(e.target.value)} className="input" placeholder="Title (optional), e.g. Big event this weekend" />
+        <textarea value=${text} maxLength="1500" rows="3" onChange=${(e) => setText(e.target.value)} className="input"
+            placeholder="e.g. Lots of orders expected this weekend: please check the open queue whenever you can."></textarea>
+        <div className="flex justify-end"><${Button} size="sm" icon="send" busy=${busy} disabled=${!text.trim()} onClick=${post}>Post to all sellers<//></div>
+        ${items === null ? html`<${EchoLoader} size="sm" className="py-4" />`
+        : items.length > 0 && html`<ul className="space-y-2 pt-2 border-t border-slate-800">${items.map((a) => html`<li key=${a.id} className="flex gap-2 items-start">
+            <div className="flex-1 min-w-0"><p className="text-sm font-bold text-white">${a.title || 'Notice from the Market Admins'}</p>
+                <p className="text-xs text-slate-300 whitespace-pre-line break-words">${a.body}</p>
+                <p className="text-[11px] text-slate-500">${a.created_by_name} · ${timeAgo(a.created_at)}</p></div>
+            <${Button} size="sm" variant="ghost" icon="trash-2" className="!text-rose-300" onClick=${async () => {
+                if (await ask({ title: 'Delete this announcement?', message: 'Sellers will no longer see it.', confirmLabel: 'Delete', danger: true })) run({ action: 'seller-announce-delete', id: a.id }, 'Announcement deleted.');
+            }}>Delete<//>
+        </li>`)}</ul>`}
+    </section>`;
+}
+
+// An announcement from the admins on the Orders page (until they delete it). Tap the header to fold it.
+const LS_SELLER_NOTICES_FOLDED = 'echo_seller_notices_folded_v1';
+function SellerNotice({ a }) {
+    const [folded, setFolded] = useState(() => (store.get(LS_SELLER_NOTICES_FOLDED, []) || []).includes(a.id));
+    const toggle = () => {
+        const list = (store.get(LS_SELLER_NOTICES_FOLDED, []) || []).filter((x) => x !== a.id);
+        if (!folded) list.push(a.id);
+        store.set(LS_SELLER_NOTICES_FOLDED, list.slice(-100));
+        setFolded(!folded);
+    };
+    return html`<section className="rounded-2xl border border-sky-400/30 bg-sky-400/[0.06]">
+        <button type="button" onClick=${toggle} aria-expanded=${!folded} className="w-full flex items-center gap-2 px-4 py-3 text-left">
+            <${Icon} name="megaphone" className="w-4 h-4 text-sky-300 shrink-0" />
+            <span className="flex-1 min-w-0 font-bold text-white truncate">${a.title || t('📣 Notice from the Market Admins')}</span>
+            <${Icon} name=${folded ? 'chevron-down' : 'chevron-up'} className="w-4 h-4 text-slate-400 shrink-0" />
+        </button>
+        ${!folded && html`<div className="px-4 pb-3 -mt-1 pl-10">
+            <p className="text-sm text-slate-200 whitespace-pre-line break-words">${a.body}</p>
+            <p className="text-[11px] text-slate-500 mt-1">${a.created_by_name || t('Market Admins')} · ${timeAgo(a.created_at)}</p>
+        </div>`}
     </section>`;
 }
 

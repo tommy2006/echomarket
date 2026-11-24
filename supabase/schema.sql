@@ -1023,6 +1023,30 @@ begin
 end $$;
 grant all on public.budget_rewards, public.announcements, public.watchlist, public.order_alerts to service_role;
 
+-- Pop-up messages from the admins to every seller (seller desk: a pop-up once each, and a banner on the Orders
+-- page until deleted). Posted on the Sellers tab → Announcements (seller/api/admin/sellers.js). Sellers only.
+create table if not exists public.seller_announcements (
+    id              bigint generated always as identity primary key,
+    title           text,
+    body            text not null,
+    created_by      uuid references public.accounts(id) on delete set null,
+    created_by_name text,
+    created_at      timestamptz not null default now()
+);
+alter table public.seller_announcements enable row level security;
+drop policy if exists "seller announcements: seller read" on public.seller_announcements;
+create policy "seller announcements: seller read" on public.seller_announcements for select to authenticated using (public.is_seller());
+grant select on public.seller_announcements to authenticated;
+revoke insert, update, delete, truncate, references, trigger on public.seller_announcements from authenticated;
+revoke all on public.seller_announcements from anon;
+grant all on public.seller_announcements to service_role;
+do $$
+begin
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'seller_announcements') then
+        alter publication supabase_realtime add table public.seller_announcements;
+    end if;
+end $$;
+
 -- ---------------------------------------------------------------------
 --  8b. Sellers' Cup (seller/lib/cup.js): a knockout competition between sellers, started by an admin.
 --      A seeding period, then head-to-head rounds; the state (seeds, rounds, matches) is kept as JSON.

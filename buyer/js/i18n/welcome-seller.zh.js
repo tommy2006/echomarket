@@ -12,7 +12,7 @@ export default {
  "<b>I'm ready to serve Echo to the fullest of my ability</b> in the alliance's new era: fair, fast and honest with every buyer.": "<b>我已准备好尽我所能为 Echo 服务</b>，在联盟的新时代：对每位买家公平、迅速、诚实。",
  "<b>Market ban</b> blocks every airline of that Discord account; <b>Send message</b> sends information or a warning.": "<b>市场封禁</b>会封锁该 Discord 账号的所有航空公司；<b>发送消息</b>可发送通知或警告。",
  "<b>Take over</b> appears on orders taken more than 12 hours ago and not complete. Up to three sellers can join; the original seller stays on it.": "<b>接手</b>会出现在接单超过 12 小时仍未完成的订单上。最多三位卖家可以加入；原卖家仍留在订单中。",
- "<b>Theft confirmed</b> → I know who: add one or more Discord IDs (right-click the user → Copy User ID). Each gets an automatic warning: DM, moderation log, disciplinary record. The buyer never learns who.": "<b>确认盗窃</b> → 我知道是谁：添加一个或多个 Discord ID（右键点击用户 → Copy User ID）。每人都会自动收到警告：私信、管理日志、纪律记录。买家永远不会知道是谁。",
+ "<b>Theft confirmed</b> → I know who: add one or more Discord IDs (right-click the user → Copy User ID). Each gets an automatic warning: DM, moderation log, disciplinary record.": "<b>确认盗窃</b> → 我知道是谁：添加一个或多个 Discord ID（右键点击用户 → Copy User ID）。每人都会自动收到警告：私信、管理日志、纪律记录。",
  "A <b>caution</b> badge marks orders from buyers on the alert list: deliver with extra care.": "<b>注意</b>徽章标记来自警示名单上买家的订单：请格外小心交付。",
  "A NEW ERA<br>BEGINS": "新时代<br>开启",
  "A buyer reports missing planes: the sellers on the order and the admins get a DM.": "买家报告飞机丢失：订单上的卖家和管理员会收到私信。",

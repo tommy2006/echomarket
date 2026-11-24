@@ -12,7 +12,7 @@ export default {
  "<b>I'm ready to serve Echo to the fullest of my ability</b> in the alliance's new era: fair, fast and honest with every buyer.": "<b>얼라이언스의 새 시대에 최선을 다해 Echo에 봉사할 준비가 되었어요:</b> 모든 구매자에게 공정하고, 빠르고, 정직하게.",
  "<b>Market ban</b> blocks every airline of that Discord account; <b>Send message</b> sends information or a warning.": "<b>마켓 차단</b>은 그 Discord 계정의 모든 항공사를 막습니다. <b>메시지 보내기</b>는 안내나 경고를 보냅니다.",
  "<b>Take over</b> appears on orders taken more than 12 hours ago and not complete. Up to three sellers can join; the original seller stays on it.": "<b>이어받기</b>는 받은 지 12시간이 넘고 끝나지 않은 주문에 나타나요. 최대 세 명의 판매자가 참여할 수 있고, 원래 판매자도 계속 맡아요.",
- "<b>Theft confirmed</b> → I know who: add one or more Discord IDs (right-click the user → Copy User ID). Each gets an automatic warning: DM, moderation log, disciplinary record. The buyer never learns who.": "<b>도난 확인</b> → 누군지 알아요: Discord ID를 하나 이상 추가하세요 (사용자 우클릭 → Copy User ID). 각자 자동으로 경고를 받아요: DM, 관리 로그, 징계 기록. 구매자는 누구인지 알 수 없어요.",
+ "<b>Theft confirmed</b> → I know who: add one or more Discord IDs (right-click the user → Copy User ID). Each gets an automatic warning: DM, moderation log, disciplinary record.": "<b>도난 확인</b> → 누군지 알아요: Discord ID를 하나 이상 추가하세요 (사용자 우클릭 → Copy User ID). 각자 자동으로 경고를 받아요: DM, 관리 로그, 징계 기록.",
  "A <b>caution</b> badge marks orders from buyers on the alert list: deliver with extra care.": "<b>주의</b> 배지는 경계 목록에 있는 구매자의 주문을 표시해요: 특히 주의해서 납품하세요.",
  "A NEW ERA<br>BEGINS": "새 시대가<br>시작된다",
  "A buyer reports missing planes: the sellers on the order and the admins get a DM.": "구매자가 항공기 분실을 신고하면: 주문의 판매자들과 관리자가 DM을 받아요.",
