@@ -74,7 +74,7 @@ export async function announceTopVacation(sellerRow, account, { now = Date.now()
         for (const acc of accounts || []) {
             const r = await sendDM(acc, {
                 title: `🏝️ A big seller is on vacation: lock in!`,
-                description: `**${name}** (#${me.place} on this week's leaderboard, ${me.ordersTaken} ${me.ordersTaken === 1 ? 'order' : 'orders'} taken) is on vacation until **${back}**.\n\nThat's a lot of orders without their usual seller. Keep an eye on the open queue and take what you can deliver.`,
+                description: `**${name}** (#${me.place} on this week's leaderboard, ${me.ordersTaken} ${me.ordersTaken === 1 ? 'order' : 'orders'} taken) is on vacation until **${back}**.\n\nThat's a lot of orders without their usual seller. Keep an eye on the open queue and take what you can deliver.\n\n> *"Whose gonna do the do the orders"*\n> -May`,
                 color: EMBED_COLORS.request,
                 url: SELLER_URL || undefined
             });

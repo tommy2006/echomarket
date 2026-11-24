@@ -897,8 +897,13 @@ function PeriodPicker({ days, setDays }) {
 const sellerTags = (x) => [x.source === 'discord_role' ? 'via Discord role' : x.onList && 'added by hand',
     !x.onList ? 'no longer on the list' : !x.active && 'switched off'].filter(Boolean);
 
+// The leaderboard can be ranked by orders taken (the default, also used for the Cup and the top-3 vacation alert)
+// or by the list value of the aircraft each seller delivered (100% list price). Remembered per browser.
+const LS_RANK_BY = 'echo_leaderboard_rank_by_v1';
 function SellerStats({ userId, onOpenOrder }) {
     const [days, setDays] = useState(30);
+    const [rankBy, setRankByState] = useState(() => (store.get(LS_RANK_BY, 'orders') === 'value' ? 'value' : 'orders'));
+    const setRankBy = (v) => { setRankByState(v); store.set(LS_RANK_BY, v); };
     const [data, setData] = useState(null);
     const [error, setError] = useState(null);
     const [picked, setPicked] = useState(null);   // seller whose details are open
@@ -910,9 +915,11 @@ function SellerStats({ userId, onOpenOrder }) {
         api('/api/admin/sellers', { days }).then((r) => { if (!gone) setData(r); }).catch((e) => { if (!gone) setError(e.message); });
         return () => { gone = true; };
     }, [days, reload]);
+    const byValue = rankBy === 'value';
     const ranked = (data?.sellers || []).filter((x) => !x.unranked);
+    if (byValue) ranked.sort((x, y) => (y.listValue || 0) - (x.listValue || 0) || y.ordersTaken - x.ordersTaken || x.name.localeCompare(y.name));
     const unranked = (data?.sellers || []).filter((x) => x.unranked);
-    const max = Math.max(1, ...ranked.map((x) => x.ordersTaken));
+    const max = Math.max(1, ...ranked.map((x) => (byValue ? x.listValue || 0 : x.ordersTaken)));
     // Unranked: tech-only admins and resigned sellers who still have the role. Off the leaderboard, the Cup and activity alerts.
     const setUnranked = async (x, on) => {
         const note = on ? await ask({ title: `Move ${x.name} to Unranked?`, confirmLabel: 'Move to Unranked',
@@ -932,7 +939,14 @@ function SellerStats({ userId, onOpenOrder }) {
                 <h2 className="text-lg font-extrabold text-white">Seller performance</h2>
                 <p className="text-xs text-slate-500">Only admins can see this. Click a seller for their details and orders.</p>
             </div>
-            <${PeriodPicker} days=${days} setDays=${setDays} />
+            <div className="flex flex-wrap items-center gap-2">
+                <div className="flex p-1 rounded-full bg-slate-900 border border-slate-800" role="group" aria-label="Rank the leaderboard by">
+                    ${[['orders', 'Orders taken', 'hand'], ['value', 'List value', 'gem']].map(([k, label, icon]) => html`<button key=${k} onClick=${() => setRankBy(k)} aria-pressed=${rankBy === k}
+                        className=${`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap flex items-center gap-1.5 ${rankBy === k ? 'bg-white text-slate-950' : 'text-slate-400 hover:text-white'}`}>
+                        <${Icon} name=${icon} className="w-3.5 h-3.5" />${label}</button>`)}
+                </div>
+                <${PeriodPicker} days=${days} setDays=${setDays} />
+            </div>
         </div>
 
         ${error ? html`<div className="card p-5 text-sm text-rose-300">${error}</div>`
@@ -947,13 +961,13 @@ function SellerStats({ userId, onOpenOrder }) {
                 <div className="card !rounded-2xl md:!rounded-3xl p-3 md:p-4">
                     <p className="text-[11px] font-bold text-slate-500">Aircraft delivered · ${periodText(days)}</p>
                     <p className="text-2xl md:text-3xl font-black text-white mt-1 tabular-nums">${data.totals.aircraftSold}</p>
-                    <p className="text-[11px] text-slate-600">≈ ${fmtUSDShort(data.totals.saleValue)} in sales</p>
+                    <p className="text-[11px] text-slate-600">≈ ${fmtUSDShort(data.totals.saleValue)} in sales · ${fmtUSDShort(data.totals.listValue || 0)} list value</p>
                 </div>
             </div>
 
             ${!data.sellers.length ? html`<${EmptyState} icon="trophy" title="No sellers yet" text="Sellers appear here once they're on the seller list." />`
             : html`<ol className="space-y-2">${ranked.map((x, i) => html`<li key=${x.id}>
-                <${SellerRow} x=${x} place=${i + 1} max=${max} userId=${userId} onOpen=${() => setPicked(x)} onUnrank=${() => setUnranked(x, true)}
+                <${SellerRow} x=${x} place=${i + 1} max=${max} byValue=${byValue} userId=${userId} onOpen=${() => setPicked(x)} onUnrank=${() => setUnranked(x, true)}
                     onGrant=${data.canGrantVacation ? () => setGranting(x) : null} />
             </li>`)}</ol>`}
             ${unranked.length > 0 && html`<details className="card !rounded-2xl md:!rounded-3xl p-3 md:p-4 group">
@@ -963,12 +977,12 @@ function SellerStats({ userId, onOpenOrder }) {
                     <span className="text-[11px] font-medium text-slate-500">· not on the leaderboard, in the Cup or in activity alerts</span>
                 </summary>
                 <ul className="space-y-2 mt-3">${unranked.map((x) => html`<li key=${x.id}>
-                    <${SellerRow} x=${x} userId=${userId} max=${max} onOpen=${() => setPicked(x)} onUnrank=${() => setUnranked(x, false)}
+                    <${SellerRow} x=${x} userId=${userId} max=${max} byValue=${byValue} onOpen=${() => setPicked(x)} onUnrank=${() => setUnranked(x, false)}
                         onGrant=${data.canGrantVacation ? () => setGranting(x) : null} />
                 </li>`)}</ul>
             </details>`}
             ${data.statsSince && html`<p className="text-[11px] text-amber-300/80">The leaderboard was reset: it counts from ${fmtDate(data.statsSince)}.</p>`}
-            <p className="text-[11px] text-slate-500">Ranked by orders taken, then aircraft delivered. Orders taken counts every time a seller took an order, including ones they later passed on. Aircraft delivered counts what each seller delivered themselves. Sale value (≈) uses each order's average price per aircraft and is only shown for reference.</p>
+            <p className="text-[11px] text-slate-500">${byValue ? 'Ranked by list value: the aircraft each seller delivered themselves, at 100% of the catalog list price (whatever price level the buyer chose), so sellers of expensive types rank higher. ' : 'Ranked by orders taken, then aircraft delivered. '}Orders taken counts every time a seller took an order, including ones they later passed on. Aircraft delivered counts what each seller delivered themselves. Sale value (≈) uses each order's average price per aircraft and is only shown for reference.</p>
         `}
         ${picked && html`<${SellerDetailModal} seller=${picked} initialDays=${days} userId=${userId}
             onGrant=${data?.canGrantVacation ? () => setGranting(picked) : null}
@@ -980,7 +994,7 @@ function SellerStats({ userId, onOpenOrder }) {
 }
 
 // One leaderboard row (place = null for Unranked rows), with the Unranked / Rank again button beside it.
-function SellerRow({ x, place, max, userId, onOpen, onUnrank, onGrant }) {
+function SellerRow({ x, place, max, byValue = false, userId, onOpen, onUnrank, onGrant }) {
     const off = x.unranked;
     const vac = x.vacation?.away ? `🏝️ on vacation until ${new Date(x.vacation.until).toLocaleDateString()}`
         : x.vacation?.days ? `🌴 ${plural(x.vacation.days, 'vacation day')}` : null;
@@ -997,13 +1011,16 @@ function SellerRow({ x, place, max, userId, onOpen, onUnrank, onGrant }) {
                         x.lastActive ? `last active ${timeAgo(x.lastActive)}` : 'no activity in this period'].filter(Boolean).join(' · ')}</p>
                 </div>
                 <div className="flex items-end gap-4 md:gap-6 shrink-0 text-right">
-                    <div><p className="text-2xl font-black text-white tabular-nums leading-none">${x.ordersTaken}</p><p className="text-[10px] font-bold text-slate-400 mt-1">orders taken</p></div>
+                    ${byValue
+                        ? html`<div><p className="text-2xl font-black text-white tabular-nums leading-none">${fmtUSDShort(x.listValue || 0)}</p><p className="text-[10px] font-bold text-slate-400 mt-1">list value</p></div>
+                            <div className="hidden sm:block"><p className="text-lg font-bold text-slate-300 tabular-nums leading-none">${x.ordersTaken}</p><p className="text-[10px] font-bold text-slate-500 mt-1">orders taken</p></div>`
+                        : html`<div><p className="text-2xl font-black text-white tabular-nums leading-none">${x.ordersTaken}</p><p className="text-[10px] font-bold text-slate-400 mt-1">orders taken</p></div>`}
                     <div className="hidden sm:block"><p className="text-lg font-bold text-slate-300 tabular-nums leading-none">${x.aircraftSold}</p><p className="text-[10px] font-bold text-slate-500 mt-1">aircraft delivered</p></div>
                 </div>
             </div>
             ${!off && html`<div className="flex items-center gap-3 mt-2.5 pl-9">
-                <div className="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden" title="Orders taken, compared with the most active seller">
-                    <div className="h-full rounded-full" style=${{ width: Math.round(x.ordersTaken / max * 100) + '%', backgroundColor: window.ECHO_RANK_COLORS?.[rankOf(x)]?.bar || '#F472B6' }}></div>
+                <div className="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden" title=${byValue ? 'List value, compared with the top seller' : 'Orders taken, compared with the most active seller'}>
+                    <div className="h-full rounded-full" style=${{ width: Math.round((byValue ? x.listValue || 0 : x.ordersTaken) / max * 100) + '%', backgroundColor: window.ECHO_RANK_COLORS?.[rankOf(x)]?.bar || '#F472B6' }}></div>
                 </div>
                 <span className="text-[10px] text-slate-600 tabular-nums shrink-0" title="Approximate value of the aircraft they delivered">≈ ${fmtUSDShort(x.saleValue)}</span>
             </div>`}

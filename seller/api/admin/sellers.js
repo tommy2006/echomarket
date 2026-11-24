@@ -64,6 +64,13 @@ async function all(query) {
     }
 }
 
+// List value of an order: every aircraft at 100% of its list price (same as orderListValue in js/ui.js). Orders
+// without line list prices are worked back from the price level.
+const listValueOf = (o) => (Array.isArray(o.items) ? o.items : []).reduce((sum, it) => {
+    if (Number(it.listPriceUSD) > 0) return sum + Number(it.listPriceUSD) * (Number(it.qty) || 0);
+    return sum + Math.round((Number(it.totalUSD) || 0) * 100 / (Number(it.pricePercent) || 100));
+}, 0) || Number(o.total_usd) || 0;
+
 export default handler(['POST'], async (req, res) => {
     const account = await requireUser(req);
     const me = await requireActiveSeller(account);
@@ -113,7 +120,7 @@ export default handler(['POST'], async (req, res) => {
         all(() => db.from('order_events').select('order_id, kind, actor_id, filled, created_at')
             .in('kind', ['CLAIMED', 'JOINED', 'PROGRESS', 'FULFILLED', 'HANDOFF', 'RELEASED'])
             .order('created_at', { ascending: true }).order('id', { ascending: true })),
-        all(() => db.from('orders').select('id, serial, total_qty, total_usd, filled, seller_id, status, airline_name, alliance, airlines, buyer_name, created_at')),
+        all(() => db.from('orders').select('id, serial, total_qty, total_usd, items, filled, seller_id, status, airline_name, alliance, airlines, buyer_name, created_at')),
         db.from('sellers').select('*').then((r) => { if (r.error) throw r.error; return r.data || []; })
     ]);
     const ids = [...new Set([...sellers.map((s) => s.user_id), ...events.map((e) => e.actor_id).filter(Boolean)])];
@@ -126,7 +133,7 @@ export default handler(['POST'], async (req, res) => {
     const orderById = new Map(orders.map((o) => [o.id, o]));
     const stats = new Map();
     const row = (id) => {
-        if (!stats.has(id)) stats.set(id, { ordersTaken: 0, ordersDone: 0, aircraftSold: 0, saleValue: 0, lastActive: null });
+        if (!stats.has(id)) stats.set(id, { ordersTaken: 0, ordersDone: 0, aircraftSold: 0, saleValue: 0, listValue: 0, lastActive: null });
         return stats.get(id);
     };
     const lastFilled = new Map();   // order id → delivered total after its latest update
@@ -151,7 +158,10 @@ export default handler(['POST'], async (req, res) => {
             const o = orderById.get(e.order_id);
             s.aircraftSold += delta;
             if (e.actor_id === one) deliveredOn.set(e.order_id, (deliveredOn.get(e.order_id) || 0) + delta);
-            if (o && o.total_qty > 0) s.saleValue += Math.round(delta * (o.total_usd / o.total_qty));
+            if (o && o.total_qty > 0) {
+                s.saleValue += Math.round(delta * (o.total_usd / o.total_qty));
+                s.listValue += Math.round(delta * (listValueOf(o) / o.total_qty));   // at 100% list price
+            }
         }
     }
 
@@ -189,8 +199,8 @@ export default handler(['POST'], async (req, res) => {
 
     const totals = list.reduce((t, x) => ({
         ordersTaken: t.ordersTaken + x.ordersTaken, ordersDone: t.ordersDone + x.ordersDone,
-        aircraftSold: t.aircraftSold + x.aircraftSold, saleValue: t.saleValue + x.saleValue
-    }), { ordersTaken: 0, ordersDone: 0, aircraftSold: 0, saleValue: 0 });
+        aircraftSold: t.aircraftSold + x.aircraftSold, saleValue: t.saleValue + x.saleValue, listValue: t.listValue + x.listValue
+    }), { ordersTaken: 0, ordersDone: 0, aircraftSold: 0, saleValue: 0, listValue: 0 });
 
     if (one) {
         const seller = list.find((x) => x.id === one);
