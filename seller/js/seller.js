@@ -33,6 +33,7 @@ const listStillToBuy = (order) => orderLines(order).reduce((sum, it) => sum + (N
 const LS_SELL_AS = 'echo_seller_airline_v2';
 const CAUTION_TEXT = 'This buyer is on the alert list. Be cautious and check with the admins if necessary when taking this order.';
 const LS_SELLER_TOUR = 'echo_seller_tour_done_v1:';   // + user id
+const LS_TOP_VACATION_SEEN = 'echo_top_vacation_seen_v1';   // ids of "a big seller is on vacation" pop-ups already shown
 
 // First-time walkthrough of the seller desk (same look as the buyer site's). Targets: data-tour="…".
 // Step texts are English keys: GuidedTour shows them in the chosen language (tx).
@@ -302,7 +303,7 @@ function App() {
         setSeller(me);
         if (!me) { setLoading(false); return; }
         if (isAway(me)) { setLoading(false); return; }   // on vacation: the holiday screen needs nothing else
-        const [ord, fl, air, dec, team, msg, rep, oal, cul] = await Promise.all([
+        const [ord, fl, air, dec, team, msg, rep, oal, cul, tva] = await Promise.all([
             sb.from('orders').select('*').order('created_at', { ascending: false }).limit(1000),
             sb.from('order_flags').select('*'),
             sb.from('airlines').select('*').eq('owner_id', userId).order('created_at'),
@@ -311,8 +312,11 @@ function App() {
             sb.from('order_messages').select('*').order('created_at').limit(2000),
             sb.from('missing_reports').select('*').order('created_at').limit(1000),
             sb.from('order_alerts').select('order_id').limit(2000),
-            sb.from('missing_report_culprits').select('*').order('created_at').limit(2000)
+            sb.from('missing_report_culprits').select('*').order('created_at').limit(2000),
+            // A weekly top-3 seller on vacation (lib/top-sellers.js): the "lock in" pop-up.
+            sb.from('market_settings').select('value').eq('key', 'top_vacation_alert').maybeSingle()
         ]);
+        setTopVacation(tva.data?.value || null);
         setCulprits(cul.data || []);   // (empty until schema.sql has the table)
         setAlerts(Object.fromEntries((oal.data || []).map((a) => [a.order_id, true])));
         // Admins, Lead Ambassadors and Community Managers also see why someone is on the alert list.
@@ -395,6 +399,16 @@ function App() {
     }, [Boolean(seller), away, userId]);
     // Vacation days just granted: the getaway pop-up (once; seen = cleared on the server).
     const [newsSeen, setNewsSeen] = useState(false);
+    // A big seller on vacation: shown once per alert, while that vacation lasts, never to the seller themself.
+    const [topVacation, setTopVacation] = useState(null);
+    const [topSeen, setTopSeen] = useState(() => store.get(LS_TOP_VACATION_SEEN, []) || []);
+    const topAlert = topVacation && topVacation.sellerId !== userId && new Date(topVacation.until).getTime() > Date.now()
+        && !topSeen.includes(topVacation.id) ? topVacation : null;
+    const closeTopAlert = () => {
+        const next = [...topSeen.filter((x) => x !== topVacation.id), topVacation.id].slice(-30);
+        setTopSeen(next);
+        store.set(LS_TOP_VACATION_SEEN, next);
+    };
     const vacationNews = !away && !newsSeen && seller?.vacation_news;
     const closeNews = (toProfile) => {
         setNewsSeen(true);
@@ -821,6 +835,8 @@ function App() {
             }} />`}
 
         ${vacationNews && !tourOpen && html`<${GetawayModal} news=${vacationNews} onClose=${() => closeNews(false)} onProfile=${() => closeNews(true)} />`}
+        ${topAlert && !vacationNews && !tourOpen && html`<${TopVacationModal} alert=${topAlert} onClose=${closeTopAlert}
+            onQueue=${() => { closeTopAlert(); closeDetail(); setTab('open'); window.scrollTo(0, 0); }} />`}
         ${tourOpen && html`<${GuidedTour} steps=${SELLER_TOUR} label=${t('Seller desk tour')} name=${account?.display_name || account?.discord_username || ''}
             finishLabel=${t('Start selling')} finishIcon="check" onDone=${() => { endTour(); setTab('open'); }} />`}
         <${Toasts} />
@@ -2174,6 +2190,28 @@ function ProfileSettings() {
 }
 
 // Vacation days just granted: a getaway-style pop-up that sends the seller to their profile to use them.
+// A weekly top-3 seller just went on vacation (lib/top-sellers.js): rally the rest of the team.
+function TopVacationModal({ alert, onClose, onQueue }) {
+    const back = new Date(alert.until).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    return html`<${Modal} open=${true} onClose=${onClose} size="sm" title=${t('A big seller is on vacation')}>
+        <div className="space-y-4">
+            <div className="relative h-32 rounded-2xl overflow-hidden flex items-center justify-center" aria-hidden="true"
+                style=${{ background: 'linear-gradient(135deg, #7c2d12 0%, #b91c1c 45%, #f59e0b 100%)' }}>
+                <span className="text-6xl">🔒🔥</span>
+            </div>
+            <div className="text-center">
+                <p className="text-3xl font-black text-white tracking-tight">${t('Lock in!')}</p>
+                <p className="text-sm text-slate-300 mt-2">${t('{name}, #{place} on this week\'s leaderboard, is on vacation until {date}.', { name: alert.name, place: alert.place, date: back })}</p>
+                <p className="text-sm text-slate-400 mt-2">${t('That is a lot of orders without their usual seller. Keep an eye on the open queue and take what you can deliver.')}</p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+                <${Button} className="flex-1" icon="flame" onClick=${onQueue}>${t('To the open queue')}<//>
+                <${Button} variant="ghost" onClick=${onClose}>${t('Got it')}<//>
+            </div>
+        </div>
+    <//>`;
+}
+
 function GetawayModal({ news, onClose, onProfile }) {
     return html`<${Modal} open=${true} onClose=${onClose} size="sm" title=${t('Pack your bags!')}>
         <div className="space-y-4">

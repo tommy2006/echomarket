@@ -13,6 +13,7 @@
 // On Discord (lib/discord-sync.js): the Vacation role, hidden order channels and no Order Pings role while away.
 import { admin, accountName, onVacation, HttpError } from './server.js';
 import { syncSellerById } from './discord-sync.js';
+import { announceTopVacation } from './top-sellers.js';
 
 export const MAX_GRANT = 60;      // days per grant
 export const MAX_BALANCE = 365;   // days a seller can hold
@@ -74,7 +75,9 @@ export async function startVacation(account, input) {
     const { error: upErr } = await db.from('sellers').update(patch).eq('user_id', account.id);
     if (upErr) throw upErr;
     const discord = await syncSellerById(account.id, { channels: true });
-    return { ok: true, vacation: vacationView({ ...row, ...patch }), discord };
+    // A top-3 seller of the week going away: DM everyone else and leave a pop-up on the desk (lib/top-sellers.js).
+    const alert = await announceTopVacation({ ...row, ...patch }, account, { now });
+    return { ok: true, vacation: vacationView({ ...row, ...patch }), discord, topAlert: alert.top ? { place: alert.place } : null };
 }
 
 // Back to work early: the unused whole days go back to the balance.

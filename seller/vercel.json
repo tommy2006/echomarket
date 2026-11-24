@@ -5,6 +5,9 @@
   "functions": {
     "api/cron/bans.js": {
       "maxDuration": 60
+    },
+    "api/admin/sellers.js": {
+      "maxDuration": 60
     }
   },
   "rewrites": [
