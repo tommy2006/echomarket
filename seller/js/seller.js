@@ -2201,6 +2201,11 @@ function TopVacationModal({ alert, onClose, onQueue }) {
             </div>
             <div className="text-center">
                 <p className="text-3xl font-black text-white tracking-tight">${t('Lock in!')}</p>
+                ${/* A quote, kept exactly as said (not translated, spelling as is). */ ''}
+                <figure className="mt-3 mx-auto max-w-xs p-3 rounded-2xl bg-slate-950 border border-slate-800">
+                    <blockquote className="text-sm text-slate-100 italic">“Whose gonna do the do the orders”</blockquote>
+                    <figcaption className="text-xs text-slate-500 mt-1">-May</figcaption>
+                </figure>
                 <p className="text-sm text-slate-300 mt-2">${t('{name}, #{place} on this week\'s leaderboard, is on vacation until {date}.', { name: alert.name, place: alert.place, date: back })}</p>
                 <p className="text-sm text-slate-400 mt-2">${t('That is a lot of orders without their usual seller. Keep an eye on the open queue and take what you can deliver.')}</p>
             </div>
