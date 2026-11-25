@@ -697,9 +697,22 @@ function App() {
 
     // Desk sections: Orders plus the tools, in the top bar (desktop) or the bottom bar (phones and tablets).
     const navItems = deskNav(seller);
+    const section = navGroupOf(navItems, tab);
+    if (section) lastInSection[section.tab] = tab;
     const theftBadge = reportsToCheck.length || investigating.length;
-    const badges = { thefts: theftBadge, mod: seller.is_staff ? pendingProposals : 0 };
-    const goTab = (k) => { closeDetail(); setTab(k === 'orders' ? (orderTab ? tab : 'open') : k); window.scrollTo(0, 0); };
+    const proposalBadge = seller.is_staff ? pendingProposals : 0;
+    const badges = {   // per part (SectionTabs) and per section (the bars): theft reports first, they are urgent
+        thefts: { n: theftBadge, tone: 'rose' }, mod: { n: proposalBadge, tone: 'amber' },
+        safety: theftBadge ? { n: theftBadge + proposalBadge, tone: 'rose' } : { n: proposalBadge, tone: 'amber' }
+    };
+    // A section opens on the part last used there (first time: its first part); Orders returns to the last order tab.
+    const goTab = (k) => {
+        closeDetail();
+        const g = navItems.find((it) => it.tab === k && it.tabs);
+        setTab(k === 'orders' ? (orderTab ? tab : 'open')
+            : g ? (g.tabs.includes(tab) ? tab : g.tabs.includes(lastInSection[k]) ? lastInSection[k] : g.tabs[0]) : k);
+        window.scrollTo(0, 0);
+    };
     const goHome = () => { closeDetail(); setTab('open'); window.scrollTo(0, 0); };
 
     return html`<div className="min-h-screen pb-24 lg:pb-12">
@@ -783,6 +796,7 @@ function App() {
                 </select>
             </div>`}
 
+            ${section?.tabs.length > 1 && html`<${SectionTabs} group=${section} tab=${tab} tabs=${tabs} badges=${badges} onGo=${goTab} />`}
             ${tab === 'profile' ? html`<${SellerProfile} account=${account} seller=${seller} inHands=${counts.mine}
                 onStarted=${(v) => setSeller((cur) => cur && { ...cur, vacation_days: v.days, vacation_from: v.from, vacation_until: v.until, vacation_news: null })} />`
             : tab === 'thefts' ? html`<${TheftsView} reports=${reports} orders=${orders} culpritsByReport=${culpritsByReport} seller=${seller} userId=${userId}
@@ -3334,17 +3348,6 @@ function RewardsCard({ data, run }) {
     </section>`;
 }
 
-// Admin tools, one tap away on the desk's front page (instead of at the end of a scrolling tab bar).
-// Every seller: the theft reports (identify and warn culprits) and the alliance statistics. Admins also get their tools.
-const THEFT_TOOL = { tab: 'thefts', icon: 'shield-alert', get label() { return t('Theft reports'); }, get short() { return t('Thefts'); } };
-const PEOPLE_TOOL = { tab: 'people', icon: 'user-search', get label() { return t('Look up'); }, get short() { return t('Look up'); } };
-const ALLIANCES_TOOL = { tab: 'alliances', icon: 'chart-column', get label() { return t('Alliances'); } };
-// (The admin tools below stay in English, like the admin screens they open.)
-const ADMIN_TOOLS = [
-    { tab: 'team', icon: 'trophy', label: 'Sellers' },
-    { tab: 'mod', icon: 'shield', label: 'Moderation', short: 'Mod' },
-    { tab: 'community', icon: 'sparkles', label: 'Community' }
-];
 // Phones: the order tabs as big buttons at the top, in the same style as the admin tools (desktop keeps the tab bar).
 function OrderTabButtons({ tab, setTab, tabs, counts }) {
     return html`<nav aria-label=${t('Orders')} className="md:hidden grid grid-cols-3 gap-2">
@@ -3362,22 +3365,50 @@ function OrderTabButtons({ tab, setTab, tabs, counts }) {
     </nav>`;
 }
 
-// The desk's sections: Orders, then the tools this seller may use. Admins: everything. Community Managers:
-// everything but Sellers. Sellers: theft reports, look up and alliances. Desktop: in the top bar; phones and tablets: a
-// bottom bar, like the market site.
+// The desk's sections (desktop: the top bar; phones and tablets: a bottom bar, like the market site). At most four:
+//   Orders     · every seller
+//   Safety     · every seller: Theft reports, Look up; admins and Community Managers also Moderation
+//   Alliances  · every seller
+//   Manage     · admins: Sellers (leaderboard, divisions, Cup, announcements to sellers) and Community;
+//                Community Managers: Community only (no Sellers, as before)
+// A section with several parts shows them as a row of buttons at the top of the page (SectionTabs).
 const ORDERS_NAV = { tab: 'orders', icon: 'inbox', get label() { return t('Orders'); }, get short() { return t('Orders'); } };
 function deskNav(seller) {
-    const tools = seller.is_admin ? ADMIN_TOOLS : seller.is_staff ? ADMIN_TOOLS.filter((x) => x.tab !== 'team') : [];
-    return [ORDERS_NAV, THEFT_TOOL, PEOPLE_TOOL, ALLIANCES_TOOL, ...tools];
+    return [
+        ORDERS_NAV,
+        { tab: 'safety', icon: 'shield-alert', get label() { return t('Safety'); }, tabs: ['thefts', 'people', ...(seller.is_staff ? ['mod'] : [])] },
+        { tab: 'alliances', icon: 'chart-column', get label() { return t('Alliances'); }, tabs: ['alliances'] },
+        // (Admin screens stay in English.)
+        ...(seller.is_staff ? [{ tab: 'manage', icon: 'sliders-horizontal', label: 'Manage', tabs: seller.is_admin ? ['team', 'community'] : ['community'] }] : [])
+    ];
 }
-const navActive = (item, tab, orderTab) => (item.tab === 'orders' ? orderTab : tab === item.tab);
+const navActive = (item, tab, orderTab) => (item.tab === 'orders' ? orderTab : (item.tabs || [item.tab]).includes(tab));
+const navGroupOf = (items, tab) => items.find((it) => it.tabs?.includes(tab));
+const lastInSection = {};   // the part of each section last opened (tapping the section again returns there)
+// Badge colours: rose = theft reports to check, amber = proposed warnings waiting for an admin.
+const BADGE_TONE = { rose: 'bg-rose-500', amber: 'bg-amber-500' };
+
+// The parts of a section (Safety, Manage) as buttons at the top of the page, each with its own count.
+function SectionTabs({ group, tab, tabs, badges = {}, onGo }) {
+    return html`<nav aria-label=${group.label} className="flex p-1 rounded-2xl bg-slate-900 border border-slate-800 w-full sm:w-fit max-w-full overflow-x-auto no-scrollbar">
+        ${group.tabs.map((k) => {
+            const on = tab === k;
+            const b = badges[k];
+            return html`<button key=${k} onClick=${() => onGo(k)} aria-current=${on ? 'page' : undefined}
+                className=${`flex-1 sm:flex-none shrink-0 flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap ${on ? 'bg-white text-slate-950' : 'text-slate-400 hover:text-white'}`}>
+                <${Icon} name=${tabs[k].icon} className="w-3.5 h-3.5 shrink-0" />${tabs[k].label}
+                ${b?.n > 0 && html`<span className=${`text-[10px] min-w-4 px-1 rounded-full text-white ${BADGE_TONE[b.tone]}`}>${b.n}</span>`}
+            </button>`;
+        })}
+    </nav>`;
+}
 function TopNav({ items, tab, orderTab, badges = {}, onGo }) {
     return html`<nav aria-label=${t('Seller desk')} className="hidden lg:flex items-center gap-1 ml-4 min-w-0">
         ${items.map((it) => html`<button key=${it.tab} onClick=${() => onGo(it.tab)} aria-current=${navActive(it, tab, orderTab) ? 'page' : undefined}
             title=${it.label} aria-label=${it.label}
             className=${`relative px-3 py-2 rounded-full text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-colors ${navActive(it, tab, orderTab) ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'}`}>
-            <${Icon} name=${it.icon} className="w-4 h-4 shrink-0" /><span className=${items.length > 4 ? 'hidden 2xl:inline' : items.length > 3 ? 'hidden xl:inline' : ''}>${it.label}</span>
-            ${badges[it.tab] > 0 && html`<span className=${`text-[10px] min-w-4 px-1 rounded-full text-white ${it.tab === 'mod' ? 'bg-amber-500' : 'bg-rose-500'}`}>${badges[it.tab]}</span>`}
+            <${Icon} name=${it.icon} className="w-4 h-4 shrink-0" /><span className=${items.length > 4 ? 'hidden xl:inline' : ''}>${it.label}</span>
+            ${badges[it.tab]?.n > 0 && html`<span className=${`text-[10px] min-w-4 px-1 rounded-full text-white ${BADGE_TONE[badges[it.tab].tone]}`}>${badges[it.tab].n}</span>`}
         </button>`)}
     </nav>`;
 }
@@ -3388,7 +3419,7 @@ function BottomNav({ items, tab, orderTab, badges = {}, onGo }) {
             return html`<button key=${it.tab} onClick=${() => onGo(it.tab)} aria-current=${on ? 'page' : undefined}
                 className=${`flex-1 min-w-0 flex flex-col items-center gap-1 py-2 text-[10px] font-bold ${on ? 'text-white' : 'text-slate-500'}`}>
                 <span className="relative"><${Icon} name=${it.icon} className="w-5 h-5" />
-                    ${badges[it.tab] > 0 && html`<span className=${`absolute -top-1 -right-2 min-w-4 h-4 px-0.5 rounded-full text-white text-[9px] flex items-center justify-center ${it.tab === 'mod' ? 'bg-amber-500' : 'bg-rose-500'}`}>${badges[it.tab]}</span>`}
+                    ${badges[it.tab]?.n > 0 && html`<span className=${`absolute -top-1 -right-2 min-w-4 h-4 px-0.5 rounded-full text-white text-[9px] flex items-center justify-center ${BADGE_TONE[badges[it.tab].tone]}`}>${badges[it.tab].n}</span>`}
                 </span><span className="truncate max-w-full px-0.5">${it.short || it.label}</span>
             </button>`;
         })}
