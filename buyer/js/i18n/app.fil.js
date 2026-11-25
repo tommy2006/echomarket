@@ -574,7 +574,7 @@ export default {
  "Players listed {models} in {division} on #ffa-listings. They may be gone already, but have a quick look.": "May naglista ng {models} sa {division} sa #ffa-listings. Baka ubos na, pero silipin mo.",
  "Please read these before you order.": "Pakibasa muna ito bago ka mag-order.",
  "Please sign in.": "Pakiusap, mag-sign in.",
- "Posted in the moderation log channel. Each culprit gets an automatic warning. The buyer sees your note, never who it was.": "Na-post sa moderation log channel. Bawat salarin ay awtomatikong mabibigyan ng babala. Makikita ng mamimili ang tala mo, pero hindi kailanman kung sino.",
+ "Posted in the moderation log channel. Each culprit gets an automatic warning. The buyer sees your note.": "Na-post sa moderation log channel. Bawat salarin ay awtomatikong mabibigyan ng babala. Makikita ng mamimili ang tala mo.",
  "Price level": "Price level",
  "Price level · % of list price you pay": "Price level · % ng list price na babayaran mo",
  "Price: high to low": "Presyo: mataas pababa",

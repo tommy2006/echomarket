@@ -574,7 +574,7 @@ export default {
  "Players listed {models} in {division} on #ffa-listings. They may be gone already, but have a quick look.": "有玩家在 #ffa-listings 发布了 {division} 的 {models}。可能已经没了，但值得看一眼。",
  "Please read these before you order.": "下单前请先阅读这些规则。",
  "Please sign in.": "请登录。",
- "Posted in the moderation log channel. Each culprit gets an automatic warning. The buyer sees your note, never who it was.": "已发布在管理日志频道。每个肇事者都会自动收到警告。买家会看到你的备注，但永远不会知道是谁。",
+ "Posted in the moderation log channel. Each culprit gets an automatic warning. The buyer sees your note.": "已发布在管理日志频道。每个肇事者都会自动收到警告。买家会看到你的备注。",
  "Price level": "价格比例",
  "Price level · % of list price you pay": "价格比例 · 你支付的标价百分比",
  "Price: high to low": "价格：从高到低",

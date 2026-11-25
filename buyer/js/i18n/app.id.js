@@ -574,7 +574,7 @@ export default {
  "Players listed {models} in {division} on #ffa-listings. They may be gone already, but have a quick look.": "Pemain mencantumkan {models} di {division} di #ffa-listings. Mungkin sudah habis, tapi coba lihat sebentar.",
  "Please read these before you order.": "Harap baca ini sebelum memesan.",
  "Please sign in.": "Silakan masuk.",
- "Posted in the moderation log channel. Each culprit gets an automatic warning. The buyer sees your note, never who it was.": "Diposting di channel log moderasi. Setiap pelaku otomatis mendapat peringatan. Pembeli melihat catatanmu, tapi tidak pernah tahu siapa pelakunya.",
+ "Posted in the moderation log channel. Each culprit gets an automatic warning. The buyer sees your note.": "Diposting di channel log moderasi. Setiap pelaku otomatis mendapat peringatan. Pembeli melihat catatanmu.",
  "Price level": "Tingkat harga",
  "Price level · % of list price you pay": "Tingkat harga · % dari harga daftar yang kamu bayar",
  "Price: high to low": "Harga: tertinggi ke terendah",

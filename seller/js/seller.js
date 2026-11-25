@@ -3878,7 +3878,7 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
                 ${known ? html`<${CulpritInputs} ids=${ids} setIds=${setIds} />`
                     : html`<p className="text-[11px] text-slate-400">${t('The theft is logged now. When you find out who it was, any seller can warn them from this report (or from Theft reports on the front page).')}</p>`}
             </div>`}
-            <p className="text-[11px] text-slate-500">${outcome === 'confirmed' ? t('Posted in the moderation log channel. Each culprit gets an automatic warning. The buyer sees your note, never who it was.') : t('The buyer sees your note.')}</p>
+            <p className="text-[11px] text-slate-500">${outcome === 'confirmed' ? t('Posted in the moderation log channel. Each culprit gets an automatic warning. The buyer sees your note.') : t('The buyer sees your note.')}</p>
             <div className="flex justify-end"><${Button} size="sm" variant=${outcome === 'confirmed' ? 'danger' : 'primary'} busy=${busy}
                 disabled=${!note.trim() || (outcome === 'confirmed' && !confirmIdsOk)}
                 icon=${outcome === 'confirmed' ? 'shield-x' : 'check'} onClick=${submit}>${outcome !== 'confirmed' ? t('Close report')

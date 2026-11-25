@@ -574,7 +574,7 @@ export default {
  "Players listed {models} in {division} on #ffa-listings. They may be gone already, but have a quick look.": "খেলোয়াড়রা #ffa-listings-এ {division}-এ {models} তালিকাভুক্ত করেছে। হয়তো শেষ হয়ে গেছে, তবু একবার দেখুন।",
  "Please read these before you order.": "অর্ডার করার আগে এগুলো পড়ুন।",
  "Please sign in.": "অনুগ্রহ করে সাইন ইন করুন।",
- "Posted in the moderation log channel. Each culprit gets an automatic warning. The buyer sees your note, never who it was.": "মডারেশন লগ চ্যানেলে পোস্ট করা হয়েছে। প্রত্যেক দোষী স্বয়ংক্রিয় সতর্কবার্তা পান। ক্রেতা আপনার নোট দেখেন, কিন্তু কখনো জানেন না কে ছিল।",
+ "Posted in the moderation log channel. Each culprit gets an automatic warning. The buyer sees your note.": "মডারেশন লগ চ্যানেলে পোস্ট করা হয়েছে। প্রত্যেক দোষী স্বয়ংক্রিয় সতর্কবার্তা পান। ক্রেতা আপনার নোট দেখেন।",
  "Price level": "মূল্য স্তর",
  "Price level · % of list price you pay": "মূল্য স্তর · লিস্ট মূল্যের যত % আপনি দেন",
  "Price: high to low": "দাম: বেশি থেকে কম",

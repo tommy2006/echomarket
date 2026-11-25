@@ -574,7 +574,7 @@ export default {
  "Players listed {models} in {division} on #ffa-listings. They may be gone already, but have a quick look.": "खिलाड़ियों ने #ffa-listings पर {division} में {models} लिस्ट किए हैं। शायद खत्म हो चुके हों, फिर भी एक बार देख लें।",
  "Please read these before you order.": "ऑर्डर करने से पहले कृपया इन्हें पढ़ें।",
  "Please sign in.": "कृपया साइन इन करें।",
- "Posted in the moderation log channel. Each culprit gets an automatic warning. The buyer sees your note, never who it was.": "मॉडरेशन लॉग चैनल में पोस्ट किया गया। हर दोषी को अपने-आप चेतावनी मिलती है। खरीदार आपका नोट देखता है, पर कभी नहीं जानता कि कौन था।",
+ "Posted in the moderation log channel. Each culprit gets an automatic warning. The buyer sees your note.": "मॉडरेशन लॉग चैनल में पोस्ट किया गया। हर दोषी को अपने-आप चेतावनी मिलती है। खरीदार आपका नोट देखता है।",
  "Price level": "मूल्य स्तर",
  "Price level · % of list price you pay": "मूल्य स्तर · लिस्ट मूल्य का जितना % आप देते हैं",
  "Price: high to low": "कीमत: ज़्यादा से कम",

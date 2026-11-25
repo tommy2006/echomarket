@@ -574,7 +574,7 @@ export default {
  "Players listed {models} in {division} on #ffa-listings. They may be gone already, but have a quick look.": "Người chơi đã đăng {models} ở {division} trên #ffa-listings. Có thể đã hết, nhưng hãy xem qua.",
  "Please read these before you order.": "Vui lòng đọc trước khi đặt hàng.",
  "Please sign in.": "Vui lòng đăng nhập.",
- "Posted in the moderation log channel. Each culprit gets an automatic warning. The buyer sees your note, never who it was.": "Đã đăng vào kênh nhật ký kiểm duyệt. Mỗi thủ phạm tự động bị cảnh cáo. Người mua thấy ghi chú của bạn, nhưng không bao giờ biết đó là ai.",
+ "Posted in the moderation log channel. Each culprit gets an automatic warning. The buyer sees your note.": "Đã đăng vào kênh nhật ký kiểm duyệt. Mỗi thủ phạm tự động bị cảnh cáo. Người mua thấy ghi chú của bạn.",
  "Price level": "Mức giá",
  "Price level · % of list price you pay": "Mức giá · % giá niêm yết bạn trả",
  "Price: high to low": "Giá: cao đến thấp",

@@ -574,7 +574,7 @@ export default {
  "Players listed {models} in {division} on #ffa-listings. They may be gone already, but have a quick look.": "플레이어가 #ffa-listings에 {division}의 {models}을(를) 올렸어요. 이미 없을 수도 있지만 한번 확인해 보세요.",
  "Please read these before you order.": "주문하기 전에 꼭 읽어 주세요.",
  "Please sign in.": "로그인하세요.",
- "Posted in the moderation log channel. Each culprit gets an automatic warning. The buyer sees your note, never who it was.": "관리 로그 채널에 게시됐어요. 각 범인은 자동으로 경고를 받아요. 구매자는 메모만 보고 누구인지는 알 수 없어요.",
+ "Posted in the moderation log channel. Each culprit gets an automatic warning. The buyer sees your note.": "관리 로그 채널에 게시됐어요. 각 범인은 자동으로 경고를 받아요. 구매자는 메모를 보게 돼요.",
  "Price level": "가격 비율",
  "Price level · % of list price you pay": "가격 비율 · 지불하는 정가의 %",
  "Price: high to low": "가격: 높은 순",
