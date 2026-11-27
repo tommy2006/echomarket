@@ -42,7 +42,7 @@ import {
     orderHelpers, deliveryShares, shareText, sharesLines, TAKEOVER_HOURS, MAX_HELPERS, logModeration, dmDiscordUser, EMBED_COLORS,
     isStaff, canSell, requireAdminTraining, HttpError, EN
 } from '../../lib/server.js';
-import { resolveTarget, sendMarketMessage } from '../../lib/moderation.js';
+import { resolveTarget, sendMarketMessage, dmAdminsKick, KICK_AT } from '../../lib/moderation.js';
 import { noticeSharedOrder } from '../../lib/cup.js';
 
 const ACTIVE = ['CLAIMED', 'PARTIAL'];
@@ -620,7 +620,20 @@ export default handler(['POST'], async (req, res) => {
                 const back = (L) => ({ title: L('back.title', { ref }), description: `${L('back.body')}\n> ${md(note).slice(0, 1200)}` });
                 if (buyer) await sendDM(buyer, { ...back(EN), local: back, color: EMBED_COLORS.progress, url: BUYER_URL ? `${BUYER_URL}/#orders` : undefined });
             }
-            return res.json({ ok: true, order, report: cleared[0], logged, culpritTold: dmed.some((d) => d === 'sent') });
+            // Punishment system, kick step: culprits with 5+ warnings on record → the Market Admins are DMed to kick and
+            // ban them from the Discord server (when the report is closed, not when the 5th warning is given).
+            let adminsDmed = 0;
+            if (named.length) {
+                const { data: ws } = await db.from('market_messages').select('discord_id').eq('kind', 'warning').in('discord_id', named);
+                const count = {};
+                for (const w of ws || []) count[w.discord_id] = (count[w.discord_id] || 0) + 1;
+                for (const id of named.filter((x) => (count[x] || 0) >= KICK_AT)) {
+                    const name = (rows || []).find((c) => c.discord_id === id)?.name;
+                    const target = await resolveTarget({ discordId: id, name: name || undefined });
+                    adminsDmed += await dmAdminsKick(target, count[id], ref);
+                }
+            }
+            return res.json({ ok: true, order, report: cleared[0], logged, culpritTold: dmed.some((d) => d === 'sent'), adminsDmed });
         }
 
         case 'missing-record-clear': {
