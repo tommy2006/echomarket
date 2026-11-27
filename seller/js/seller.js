@@ -3819,15 +3819,15 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
     // Earlier desks only removed warnings: those count as green.
     const decisionOf = (c) => c.decision || (c.warning_cleared_at ? 'relisted' : null);
     const marks = culprits.map(decisionOf);
-    const nGreen = marks.filter((d) => d === 'relisted').length, nRed = marks.filter((d) => d === 'not_relisted').length;
-    const closedLabel = !culprits.length ? t('Closed · planes re-listed by a seller')
-        : !nRed ? t('Closed · re-listed in time') : !nGreen ? t('Closed · not re-listed in time, warning kept')
-        : t('Closed · {green} in time, {red} not in time', { green: nGreen, red: nRed });
+    // Every thief marked = closed (also a report from before the automatic close, until schema.sql closes it).
+    const allMarked = culprits.length > 0 && marks.every(Boolean);
+    const closed = report.status === 'CLEARED' || (report.status === 'CONFIRMED' && allMarked);
+    const CLOSED = 'text-slate-200 border-slate-700 bg-slate-950';
     const head = report.status === 'OPEN' ? [RED, 'shield-alert', t('Reported, needs checking')]
+        : closed ? [CLOSED, 'shield-check', culprits.length ? t('Theft closed · all thieves addressed') : t('Theft closed · planes re-listed by a seller')]
         : report.status === 'CONFIRMED' && named.length ? [YELLOW, 'user-x', t('Thief identified · planes not re-listed yet')]
         : report.status === 'CONFIRMED' && report.investigating ? [RED, 'shield-x', t('Theft confirmed · thief not identified yet')]
         : report.status === 'CONFIRMED' ? [GREY, 'shield-x', t('Theft confirmed · thief could not be identified')]
-        : report.status === 'CLEARED' ? [GREEN, 'shield-check', closedLabel]
         : [GREY, 'circle-check', t('Not a theft')];
     // Sellers' guidelines, steps 4–6 (the 24 hours are counted outside the app). The report closes by itself once
     // every thief is marked.
@@ -3883,7 +3883,7 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
             })}</ul>`
             : html`<p className="text-xs text-slate-400">${report.investigating ? t('🔍 Not identified yet. Found out who it was? Warn them below.') : t('Not identified (investigation closed).')}</p>`}
         </div>`}
-        ${report.status === 'CONFIRMED' && culprits.length > 0 && html`<p className="text-xs text-amber-100/90 flex items-start gap-1.5"><${Icon} name="triangle-alert" className="w-3.5 h-3.5 mt-0.5 shrink-0" />${t('Remind each thief in market-chat, then mark them: re-listed within 24 hours, or not. The report closes once every thief is marked.')}</p>`}
+        ${report.status === 'CONFIRMED' && culprits.length > 0 && !closed && html`<p className="text-xs text-amber-100/90 flex items-start gap-1.5"><${Icon} name="triangle-alert" className="w-3.5 h-3.5 mt-0.5 shrink-0" />${t('Remind each thief in market-chat, then mark them: re-listed within 24 hours, or not. The report closes once every thief is marked.')}</p>`}
         ${report.status === 'CLEARED' && html`<p className="text-xs text-emerald-200/90">${report.cleared_note ? `${report.cleared_by_name}: “${report.cleared_note}”` : t('Closed by {name}', { name: report.cleared_by_name || t('a seller') })} · ${timeAgo(report.cleared_at)}</p>`}
 
         ${theft && !warning && !clearing && html`<div className="flex flex-wrap items-center gap-2 pt-1">

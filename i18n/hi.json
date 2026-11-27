@@ -1184,6 +1184,8 @@
   "The {n} aircraft you listed stay counted as yours. The order's seller carries on with the rest.": "आपके लिस्ट किए {n} विमान आपके ही गिने जाते रहेंगे। ऑर्डर का विक्रेता बाकी काम जारी रखता है।",
   "Theft cleared. The buyer was told to buy the re-listed planes, and the culprits were told the case is closed.": "चोरी का मामला निपट गया। खरीदार को फिर से लिस्ट हुए विमान खरीदने को कहा गया, और दोषियों को बताया गया कि मामला बंद है।",
   "Theft cleared. The buyer was told to buy the re-listed planes.": "चोरी का मामला निपट गया। खरीदार को फिर से लिस्ट हुए विमान खरीदने को कहा गया।",
+  "Theft closed · all thieves addressed": "चोरी बंद · सभी चोरों पर कार्रवाई हो चुकी",
+  "Theft closed · planes re-listed by a seller": "चोरी बंद · एक सेलर ने विमान फिर से लिस्ट किए",
   "Theft confirmed": "चोरी पक्की",
   "Theft confirmed · finding out who took them": "चोरी पक्की · पता लगाया जा रहा है किसने लिए",
   "Theft confirmed · planes not re-listed yet": "चोरी की पुष्टि · प्लेन अभी फिर से लिस्ट नहीं हुए",

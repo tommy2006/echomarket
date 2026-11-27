@@ -660,6 +660,18 @@ set decision = 'relisted',
     decided_by_name = coalesce(c.warning_cleared_by_name, r.record_cleared_by_name)
 from public.missing_reports r
 where r.id = c.report_id and c.decision is null and (c.warning_cleared_at is not null or r.record_cleared_at is not null);
+-- Confirmed thefts whose thieves are all marked already are closed ("Theft closed · all thieves addressed").
+update public.missing_reports r
+set status = 'CLEARED',
+    cleared_at = coalesce(r.cleared_at, (select max(c.decided_at) from public.missing_report_culprits c where c.report_id = r.id), now()),
+    cleared_by_name = coalesce(r.cleared_by_name, (select c.decided_by_name from public.missing_report_culprits c
+        where c.report_id = r.id order by c.decided_at desc nulls last limit 1)),
+    relisted_by = case when exists (select 1 from public.missing_report_culprits c where c.report_id = r.id and c.decision <> 'relisted')
+        then 'seller' else 'thief' end,
+    investigating = false
+where r.status = 'CONFIRMED'
+  and exists (select 1 from public.missing_report_culprits c where c.report_id = r.id)
+  and not exists (select 1 from public.missing_report_culprits c where c.report_id = r.id and c.decision is null);
 
 -- Market-wide settings that admins change on the seller desk (no redeploy needed), e.g.
 --   order_channel_ids: Discord channels where buyers may use /order and /airline (empty = anywhere).
