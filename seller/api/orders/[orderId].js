@@ -42,7 +42,7 @@ import {
     orderHelpers, deliveryShares, shareText, sharesLines, TAKEOVER_HOURS, MAX_HELPERS, logModeration, dmDiscordUser, EMBED_COLORS,
     isStaff, canSell, requireAdminTraining, HttpError
 } from '../../lib/server.js';
-import { resolveTarget, sendMarketMessage } from '../../lib/moderation.js';
+import { resolveTarget, sendMarketMessage, KICK_AT } from '../../lib/moderation.js';
 import { noticeSharedOrder } from '../../lib/cup.js';
 
 const ACTIVE = ['CLAIMED', 'PARTIAL'];
@@ -96,6 +96,18 @@ async function warnCulprits({ db, order, report, ids, account, ref }) {
         out.push({ discordId: id, name: target.name, warningId: sent.message.id });
     }
     return out;
+}
+// Culprits who reached the kick step of the punishment system (5 warnings on record). The bot may not be
+// allowed to kick yet, so the desk shows the seller a pop-up to kick or ban them on Discord by hand.
+// people: [{ discordId, name }]. Returns [{ discordId, name, warnings }].
+async function kickAlerts(db, people) {
+    const ids = [...new Set(people.map((p) => p.discordId))];
+    if (!ids.length) return [];
+    const { data } = await db.from('market_messages').select('discord_id').eq('kind', 'warning').in('discord_id', ids);
+    const count = {};
+    for (const m of data || []) count[m.discord_id] = (count[m.discord_id] || 0) + 1;
+    return ids.filter((id) => (count[id] || 0) >= KICK_AT)
+        .map((id) => ({ discordId: id, name: people.find((p) => p.discordId === id)?.name || null, warnings: count[id] }));
 }
 const culpritLines = (list) => list.map((c) => `<@${c.discordId}> (${md(c.name)})`).join('\n').slice(0, 1000);
 async function culpritTableReady(db) {
@@ -536,7 +548,7 @@ Answer on Echo Market (Orders).`,
                     url: BUYER_URL ? `${BUYER_URL}/#orders` : undefined
                 });
             }
-            return res.json({ ok: true, order, report: result, warned: warned.length, investigating,
+            return res.json({ ok: true, order, report: result, warned: warned.length, investigating, kickAlerts: await kickAlerts(db, warned),
                 culprits: warned.map(({ discordId, name }) => ({ discordId, name })), logged });
         }
 
@@ -574,7 +586,7 @@ Answer on Echo Market (Orders).`,
                 ]
             }) : null;
             if (warned.length) await addEvent(order, 'MISSING', account, { message: 'Theft follow-up: the sellers identified who took the planes, and they were warned.' });
-            return res.json({ ok: true, order, report: result, warned: warned.length,
+            return res.json({ ok: true, order, report: result, warned: warned.length, kickAlerts: await kickAlerts(db, warned),
                 culprits: warned.map(({ discordId, name }) => ({ discordId, name })), logged });
         }
 
@@ -591,7 +603,7 @@ Answer on Echo Market (Orders).`,
             if (report.status === 'CLEARED') throw new HttpError(409, `${report.cleared_by_name || 'Another seller'} already cleared this theft.`);
             // Everyone named on the report (older reports: the one warning kept on the report).
             const { data: rows } = 'investigating' in report
-                ? await db.from('missing_report_culprits').select('discord_id').eq('report_id', report.id) : { data: [] };
+                ? await db.from('missing_report_culprits').select('discord_id, name').eq('report_id', report.id) : { data: [] };
             let named = (rows || []).map((c) => c.discord_id);
             if (!named.length && report.warning_id) {
                 const { data: warning } = await db.from('market_messages').select('discord_id').eq('id', report.warning_id).maybeSingle();
@@ -639,7 +651,8 @@ Answer on Echo Market (Orders).`,
                     url: BUYER_URL ? `${BUYER_URL}/#orders` : undefined
                 });
             }
-            return res.json({ ok: true, order, report: cleared[0], logged, culpritTold: dmed.some((d) => d === 'sent') });
+            const alerts = await kickAlerts(db, named.map((id) => ({ discordId: id, name: (rows || []).find((c) => c.discord_id === id)?.name || null })));
+            return res.json({ ok: true, order, report: cleared[0], logged, culpritTold: dmed.some((d) => d === 'sent'), kickAlerts: alerts });
         }
 
         case 'missing-record-clear': {

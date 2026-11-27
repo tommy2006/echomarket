@@ -417,6 +417,13 @@ function App() {
         window.addEventListener('echo:lookup', on);
         return () => window.removeEventListener('echo:lookup', on);
     }, []);
+    // Punishment system, 5th warning: "kick or ban them" pop-up (from any theft report, wherever it is shown).
+    const [kickList, setKickList] = useState([]);
+    useEffect(() => {
+        const on = (e) => setKickList(e.detail || []);
+        window.addEventListener('echo:kick', on);
+        return () => window.removeEventListener('echo:kick', on);
+    }, []);
     const sellAs = airlines.find((a) => a.id === sellAsId) || airlines[0] || null;
     // First visit to the seller desk: the short tour (once per seller, per device).
     useEffect(() => {
@@ -802,7 +809,7 @@ function App() {
             : tab === 'thefts' ? html`<${TheftsView} reports=${reports} orders=${orders} culpritsByReport=${culpritsByReport} seller=${seller} userId=${userId}
                 onOpenOrder=${openDetail} onReport=${onReport} onCulprits=${refreshCulprits} />`
             : tab === 'community' && seller.is_staff ? html`<${CommunityView} onAlertsChanged=${(list) => setAlertReasons(Object.fromEntries(list.map((w) => [w.discord_id, w.reason])))} />`
-            : tab === 'mod' && seller.is_staff ? html`<${ModerationView} userId=${userId} onProposals=${setPendingProposals} />`
+            : tab === 'mod' && seller.is_staff ? html`<${ModerationView} userId=${userId} onProposals=${setPendingProposals} seller=${seller} orders=${orders} onOpenOrder=${openDetail} />`
             : tab === 'people' ? html`<${PeopleView} seller=${seller} userId=${userId} orders=${orders} request=${lookupReq} onOpenOrder=${openDetail} />`
             : tab === 'team' && seller.is_admin ? html`<${SellersTab} userId=${userId} onOpenOrder=${openDetail} />`
             : tab === 'alliances' ? html`<${AllianceStats} />`
@@ -886,6 +893,7 @@ function App() {
                 <p className="text-sm text-slate-200 whitespace-pre-line break-words leading-relaxed">${next.body}</p>
             <//>`;
         })()}
+        ${kickList.length > 0 && html`<${KickAlert} list=${kickList} onClose=${() => setKickList([])} />`}
         ${topAlert && !vacationNews && !tourOpen && html`<${TopVacationModal} alert=${topAlert} onClose=${closeTopAlert}
             onQueue=${() => { closeTopAlert(); closeDetail(); setTab('open'); window.scrollTo(0, 0); }} />`}
         ${tourOpen && html`<${GuidedTour} steps=${SELLER_TOUR} label=${t('Seller desk tour')} name=${account?.display_name || account?.discord_username || ''}
@@ -2778,8 +2786,9 @@ function DiscordCommandsCard() {
 
 // The punishment system for warnings already on record: who reached a step they haven't had yet.
 // New warnings apply the policy by themselves; this is for the backlog (and a check that nobody slipped through).
-function StrikeBacklogCard({ onChanged }) {
+function StrikeBacklogCard({ onChanged, seller, userId, orders = [], onOpenOrder }) {
     const [due, setDue] = useState(null);
+    const [person, setPerson] = useState(null);   // the full buyer profile open in a pop-up
     const [busy, setBusy] = useState('');
     const run = async (apply) => {
         if (apply && !(await ask({ title: `Apply the punishment system to ${due.length} ${due.length === 1 ? 'person' : 'people'}?`, danger: true, confirmLabel: 'Apply',
@@ -2801,16 +2810,24 @@ function StrikeBacklogCard({ onChanged }) {
         </div>
         ${due && (!due.length ? html`<p className="text-sm text-emerald-300">Nobody is due an automatic punishment.</p>` : html`
             <ul className="divide-y divide-slate-800 rounded-2xl border border-slate-800 bg-slate-950/60">${due.map((d) => html`<li key=${d.discordId} className="px-3 py-2 text-sm flex items-center gap-2">
-                <span className="flex-1 min-w-0 truncate text-white font-bold">${d.name}</span>
+                <span className="flex-1 min-w-0 flex flex-wrap items-center gap-x-2">
+                    <button type="button" onClick=${() => setPerson(d)} title="Full buyer profile"
+                        className="truncate text-white font-bold underline decoration-dotted decoration-slate-500 underline-offset-4 hover:text-sky-300">${d.name}</button>
+                    <${CopyId} id=${d.discordId} /></span>
                 <span className="text-xs text-slate-400">${plural(d.warnings, 'warning')} → ${d.kick ? 'kick from the server' : `${d.days}-day ban`}</span>
             </li>`)}</ul>
-            <${Button} size="sm" variant="danger" icon="ban" busy=${busy === 'apply'} onClick=${() => run(true)}>Apply the policy to ${due.length} ${due.length === 1 ? 'person' : 'people'}<//>`)}
+            <${Button} size="sm" variant="danger" icon="ban" busy=${busy === 'apply'} onClick=${() => run(true)}>Apply the punishment system to ${due.length} ${due.length === 1 ? 'person' : 'people'}<//>`)}
+        ${person && html`<${Modal} open=${true} onClose=${() => setPerson(null)} size="lg" title=${person.name} subtitle=${`Discord ID ${person.discordId}`}
+            footer=${html`<${Button} onClick=${() => setPerson(null)}>Close<//>`}>
+            <${PersonRecord} discordId=${person.discordId} seller=${seller} userId=${userId} orders=${orders}
+                onOpenOrder=${(id) => { setPerson(null); onOpenOrder?.(id); }} />
+        <//>`}
     </div>`;
 }
 
 // The Moderation tab: active bans, recent messages, and banning/messaging anyone by Discord ID
 // (also people who never used the market).
-function ModerationView({ userId, onProposals }) {
+function ModerationView({ userId, onProposals, seller, orders, onOpenOrder }) {
     const [bans, setBans] = useState(null);
     const [msgs, setMsgs] = useState([]);
     const [people, setPeople] = useState({});
@@ -2848,7 +2865,7 @@ function ModerationView({ userId, onProposals }) {
         </div>
         <${ProposalsCard} onCount=${onProposals} onChanged=${load} />
         <${DiscordCommandsCard} />
-        <${StrikeBacklogCard} onChanged=${load} />
+        <${StrikeBacklogCard} onChanged=${load} seller=${seller} userId=${userId} orders=${orders} onOpenOrder=${onOpenOrder} />
         <div className="card p-4 space-y-2">
             <p className="field-label !mb-0">Ban or message anyone by Discord ID (also people who never used the market)</p>
             <div className="flex gap-2">
@@ -3725,6 +3742,8 @@ function OrderDetail({ order, flag, userId, seller, airlines, actions, onClose, 
 // bought the planes, then close it. Theft confirmed → posted to the moderation log; with the culprit's Discord ID
 // they also get an automatic market warning. The buyer is told the outcome either way.
 function MissingReport({ report, order, culprits = [], canClose, onDone, onCulprits }) {
+    // Culprits at 5+ warnings: the desk asks the seller to kick or ban them on Discord by hand (KickAlert in App).
+    const kickCheck = (r) => { if (r?.kickAlerts?.length) window.dispatchEvent(new CustomEvent('echo:kick', { detail: r.kickAlerts })); };
     const [outcome, setOutcome] = useState('confirmed');
     const [note, setNote] = useState('');
     const [known, setKnown] = useState(true);          // confirming: we know who took them (else: under investigation)
@@ -3743,7 +3762,7 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
         try {
             const list = outcome === 'confirmed' && known ? cleanIds(ids) : [];
             const r = await api(`/api/orders/${order.id}`, { action: 'missing', reportId: report.id, outcome, note: note.trim(), culprits: list });
-            onDone?.(r.report); after();
+            onDone?.(r.report); after(); kickCheck(r);
             toast(outcome !== 'confirmed' ? t('Report closed. The buyer has been told.')
                 : r.warned ? t('Theft logged, {count} warned. The buyer has been told.', { count: plural(r.warned, 'culprit') })
                 : t('Theft logged, culprit under investigation. The buyer has been told.'), 'success');
@@ -3758,7 +3777,7 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
         try {
             const r = await api(`/api/orders/${order.id}`, { action: 'missing-culprits', reportId: report.id, culprits: cleanIds(warnIds),
                 done: report.investigating ? closeIt : false });
-            onDone?.(r.report); after();
+            onDone?.(r.report); after(); kickCheck(r);
             setWarning(false); setWarnIds(['']);
             toast(r.report?.investigating ? t('{count} warned and logged. The investigation stays open.', { count: plural(r.warned, 'culprit') })
                 : t('{count} warned and logged.', { count: plural(r.warned, 'culprit') }), 'success');
@@ -3786,7 +3805,7 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
         try {
             const by = relistBy || (named.length ? 'thief' : 'seller');
             const r = await api(`/api/orders/${order.id}`, { action: 'missing-clear', reportId: report.id, note: clearNote.trim(), verified, by });
-            onDone?.(r.report); after();
+            onDone?.(r.report); after(); kickCheck(r);
             setClearing(false);
             toast(t('Theft report closed. The buyer was told to buy the re-listed planes.'), 'success');
         } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
@@ -3911,6 +3930,29 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
                     : known && cleanIds(ids).length ? t('Log theft & warn {count}', { count: plural(cleanIds(ids).length, 'culprit') }) : t('Log theft')}<//></div>
         </div>`}
     </div>`;
+}
+
+// A Discord ID with a one-click copy button (to paste in Discord or elsewhere).
+function CopyId({ id, className = '' }) {
+    const copy = (e) => { e.stopPropagation(); navigator.clipboard?.writeText(String(id)); toast(t('Discord ID copied.')); };
+    return html`<button type="button" onClick=${copy} title=${t('Copy Discord ID')}
+        className=${`inline-flex items-center gap-1 font-mono text-xs text-slate-400 hover:text-sky-300 ${className}`}>
+        ${id}<${Icon} name="copy" className="w-3 h-3 shrink-0" /></button>`;
+}
+
+// Punishment system, 5th warning: the bot doesn't kick yet (no "Kick Members"), so the seller is asked to kick or
+// ban the thief from the Echo Discord server by hand (or ask a moderator).
+function KickAlert({ list, onClose }) {
+    return html`<${Modal} open=${true} onClose=${onClose} size="sm" title=${t('⛔ Kick or ban from the server')}
+        subtitle=${t('Punishment system: 5 warnings = kick from the Echo server.')}
+        footer=${html`<${Button} onClick=${onClose}>${t('Got it')}<//>`}>
+        <ul className="space-y-2">${list.map((p) => html`<li key=${p.discordId} className="p-3 rounded-2xl border border-rose-500/40 bg-rose-500/[0.07]">
+            <p className="font-bold text-white">${p.name || t('Discord user')}</p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5"><${CopyId} id=${p.discordId} />
+                <span className="text-xs font-bold text-rose-200">${t('{n} warnings on record', { n: p.warnings })}</span></div>
+        </li>`)}</ul>
+        <p className="text-sm text-slate-200 mt-3 leading-relaxed">${t('Kick or ban them from the Echo Discord server now (right-click the user → Kick / Ban), or ask a server moderator to. The market cannot do it yet.')}</p>
+    <//>`;
 }
 
 // Sellers' guidelines, step 3: the reminder posted in market-chat (copied, then pasted on Discord by the seller).
