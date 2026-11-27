@@ -38,6 +38,10 @@ const listeners = new Set();
 
 export const currentLang = () => lang;
 export function onLangChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+// Did this device ever choose a language (the menu)? Otherwise the account's saved one may be used.
+export function hasSavedLang() {
+    try { return LANGS.some((l) => l.code === localStorage.getItem(KEY)); } catch { return false; }
+}
 export function savedLang() {
     try { const v = localStorage.getItem(KEY); return LANGS.some((l) => l.code === v) ? v : 'en'; } catch { return 'en'; }
 }

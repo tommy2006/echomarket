@@ -40,7 +40,7 @@ import {
     admin, handler, requireUser, requireActiveSeller, accountName, plain, body, cleanText,
     loadOrder, addEvent, syncDiscord, dmBuyer, sendPush, orderItems, sumFilled, orderRef, rateLimit, sendDM, md, BUYER_URL, SELLER_URL,
     orderHelpers, deliveryShares, shareText, sharesLines, TAKEOVER_HOURS, MAX_HELPERS, logModeration, dmDiscordUser, EMBED_COLORS,
-    isStaff, canSell, requireAdminTraining, HttpError
+    isStaff, canSell, requireAdminTraining, HttpError, EN
 } from '../../lib/server.js';
 import { resolveTarget, sendMarketMessage, KICK_AT } from '../../lib/moderation.js';
 import { noticeSharedOrder } from '../../lib/cup.js';
@@ -90,7 +90,8 @@ async function warnCulprits({ db, order, report, ids, account, ref }) {
         const target = await resolveTarget({ discordId: id });
         const sent = await sendMarketMessage({
             target, kind: 'warning', source: 'theft',
-            by: { accountId: account.id, name: accountName(account) }, body: THEFT_WARNING(ref)
+            by: { accountId: account.id, name: accountName(account) }, body: THEFT_WARNING(ref),
+            localBody: (L) => L('theftWarning', { ref })
         });
         await db.from('missing_report_culprits').update({ name: target.name, warning_id: sent.message.id }).eq('id', row.id);
         out.push({ discordId: id, name: target.name, warningId: sent.message.id });
@@ -362,9 +363,10 @@ export default handler(['POST'], async (req, res) => {
             if (filled > order.filled) {
                 await dmBuyer(updated, status === 'FULFILLED' ? 'FULFILLED' : 'PROGRESS', note, myAirline);
                 if (status === 'FULFILLED') {
+                    const done = (L) => ({ title: L('push.done.title', { ref }),
+                        body: L('push.done.body', { n: order.total_qty, airline: order.airline_name, sellers: orderHelpers(updated).length ? L('yourSellers') : order.seller_airline_name }) });
                     await sendPush(updated.buyer_id, {
-                        title: `✅ Order ${ref} delivered`,
-                        body: `All ${order.total_qty} aircraft for ${order.airline_name} have been delivered by ${orderHelpers(updated).length ? 'your sellers' : order.seller_airline_name}.`,
+                        ...done(EN), local: done,
                         tag: order.id,
                         url: BUYER_URL ? `${BUYER_URL}/#orders` : undefined
                     });
@@ -431,14 +433,8 @@ export default handler(['POST'], async (req, res) => {
             if (error) throw error;
             if (order.buyer_id) {
                 const { data: buyer } = await db.from('accounts').select('*').eq('id', order.buyer_id).maybeSingle();
-                if (buyer) await sendDM(buyer, {
-                    title: `💬 The seller team wrote about your order ${ref}`,
-                    description: `**${md(accountName(account))}** wrote:
-> ${md(text).slice(0, 1500)}
-
-Answer on Echo Market (Orders).`,
-                    url: BUYER_URL ? `${BUYER_URL}/#orders` : undefined
-                });
+                const wrote = (L) => ({ title: L('message.title', { ref }), description: L('message.body', { name: md(accountName(account)), text: md(text).slice(0, 1500) }) });
+                if (buyer) await sendDM(buyer, { ...wrote(EN), local: wrote, url: BUYER_URL ? `${BUYER_URL}/#orders` : undefined });
             }
             return res.json({ ok: true, order, message: msg });
         }
@@ -459,19 +455,13 @@ Answer on Echo Market (Orders).`,
             if (order.buyer_id) {
                 const { data: buyer } = await db.from('accounts').select('*').eq('id', order.buyer_id).maybeSingle();
                 const listed = sharesLines(order, 1);
-                if (buyer) dm = await sendDM(buyer, {
-                    title: `⏰ Reminder: buy your aircraft for order ${ref}`,
-                    description: `**${md(airline)}** delivered your order and listed the aircraft for you on the in-game market. If you haven't bought them yet, search for **${md(airline)}** in-game and buy exactly what was listed for you.${note ? `
-
-**${md(accountName(account))}** wrote:
-> ${md(note)}` : ''}`,
-                    color: EMBED_COLORS.fulfilled,
-                    fields: listed ? [{ name: 'Listed for you', value: listed }] : [],
-                    url: BUYER_URL ? `${BUYER_URL}/#orders` : undefined
-                });
+                const remind = (L) => ({ title: L('remind.title', { ref }),
+                    description: L('remind.body', { airline: md(airline) }) + (note ? `\n\n${L('wrote', { name: md(accountName(account)), text: md(note) })}` : ''),
+                    fields: listed ? [{ name: L('listedForYou'), value: listed }] : [] });
+                if (buyer) dm = await sendDM(buyer, { ...remind(EN), local: remind, color: EMBED_COLORS.fulfilled, url: BUYER_URL ? `${BUYER_URL}/#orders` : undefined });
+                const nudge = (L) => ({ title: L('push.remind.title', { ref }), body: L('push.remind.body', { airline }) });
                 await sendPush(order.buyer_id, {
-                    title: `⏰ Order ${ref}: your aircraft are waiting`,
-                    body: `${airline} listed your aircraft in-game. Buy them now.`,
+                    ...nudge(EN), local: nudge,
                     tag: `remind-${order.id}`,
                     url: BUYER_URL ? `${BUYER_URL}/#orders` : undefined
                 });
@@ -513,7 +503,8 @@ Answer on Echo Market (Orders).`,
                 const target = await resolveTarget({ discordId: ids[0] });
                 const sent = await sendMarketMessage({
                     target, kind: 'warning', source: 'theft',
-                    by: { accountId: account.id, name: accountName(account) }, body: THEFT_WARNING(ref)
+                    by: { accountId: account.id, name: accountName(account) }, body: THEFT_WARNING(ref),
+            localBody: (L) => L('theftWarning', { ref })
                 });
                 warned = [{ discordId: ids[0], name: target.name, warningId: sent.message.id }];
             }
@@ -541,12 +532,10 @@ Answer on Echo Market (Orders).`,
             });
             if (order.buyer_id) {
                 const { data: buyer } = await db.from('accounts').select('*').eq('id', order.buyer_id).maybeSingle();
-                if (buyer) await sendDM(buyer, {
-                    title: `🔎 Your missing-plane report on ${ref}`,
-                    color: outcome === 'CONFIRMED' ? EMBED_COLORS.declined : EMBED_COLORS.progress,
-                    description: `${outcome === 'CONFIRMED' ? 'The sellers confirmed that someone else bought planes listed for you.' : 'The sellers checked your report: it was not a theft.'}\n> ${md(note).slice(0, 1200)}`,
-                    url: BUYER_URL ? `${BUYER_URL}/#orders` : undefined
-                });
+                const checked = (L) => ({ title: L('missing.title', { ref }),
+                    description: `${L(outcome === 'CONFIRMED' ? 'missing.confirmed' : 'missing.notTheft')}\n> ${md(note).slice(0, 1200)}` });
+                if (buyer) await sendDM(buyer, { ...checked(EN), local: checked,
+                    color: outcome === 'CONFIRMED' ? EMBED_COLORS.declined : EMBED_COLORS.progress, url: BUYER_URL ? `${BUYER_URL}/#orders` : undefined });
             }
             return res.json({ ok: true, order, report: result, warned: warned.length, investigating, kickAlerts: await kickAlerts(db, warned),
                 culprits: warned.map(({ discordId, name }) => ({ discordId, name })), logged });
@@ -635,21 +624,13 @@ Answer on Echo Market (Orders).`,
             await addEvent(order, 'MISSING', account, { message: `The missing planes were re-listed for you: ${note}` });
             const dmed = [];
             for (const id of named) {
-                dmed.push(await dmDiscordUser(id, {
-                    title: `✅ Echo Market: case closed (${ref})`, color: EMBED_COLORS.progress,
-                    description: by === 'thief'
-                        ? 'Thanks for re-listing the planes for their buyer. The case is closed. Only buy planes you ordered.'
-                        : 'The planes were re-listed for their buyer by a seller. The case is closed; the warning stays on your record. Only buy planes you ordered.'
-                }));
+                const closed = (L) => ({ title: L('closed.title', { ref }), description: L(by === 'thief' ? 'closed.thief' : 'closed.seller') });
+                dmed.push(await dmDiscordUser(id, { ...closed(EN), local: closed, color: EMBED_COLORS.progress }));
             }
             if (order.buyer_id) {
                 const { data: buyer } = await db.from('accounts').select('*').eq('id', order.buyer_id).maybeSingle();
-                if (buyer) await sendDM(buyer, {
-                    title: `✈️ Your missing planes are back on the market (${ref})`,
-                    color: EMBED_COLORS.progress,
-                    description: `The planes taken from your order were listed for you again. Buy them on the in-game market now:\n> ${md(note).slice(0, 1200)}`,
-                    url: BUYER_URL ? `${BUYER_URL}/#orders` : undefined
-                });
+                const back = (L) => ({ title: L('back.title', { ref }), description: `${L('back.body')}\n> ${md(note).slice(0, 1200)}` });
+                if (buyer) await sendDM(buyer, { ...back(EN), local: back, color: EMBED_COLORS.progress, url: BUYER_URL ? `${BUYER_URL}/#orders` : undefined });
             }
             const alerts = await kickAlerts(db, named.map((id) => ({ discordId: id, name: (rows || []).find((c) => c.discord_id === id)?.name || null })));
             return res.json({ ok: true, order, report: cleared[0], logged, culpritTold: dmed.some((d) => d === 'sent'), kickAlerts: alerts });
@@ -716,10 +697,8 @@ Answer on Echo Market (Orders).`,
                 ]
             });
             for (const id of people) {
-                await dmDiscordUser(id, {
-                    title: `✅ Echo Market: warning removed (${ref})`, color: EMBED_COLORS.progress,
-                    description: 'You re-listed the planes for their buyer in time, so the warning for this case was removed from your disciplinary record. Only buy planes you ordered.'
-                });
+                const gone = (L) => ({ title: L('removed.title', { ref }), description: L('removed.body') });
+                await dmDiscordUser(id, { ...gone(EN), local: gone, color: EMBED_COLORS.progress });
             }
             return res.json({ ok: true, order, report: marked[0], removed: removed?.length || 0, people, logged });
         }

@@ -3,6 +3,8 @@
 // it copies this file to buyer/lib and seller/lib (each Vercel project only sees its own folder).
 import { createClient } from '@supabase/supabase-js';
 import { APP } from './site.js';
+import { DM_LANGS, EN, forLang, dmText } from './dm-i18n.js';
+export { EN, discordDate } from './dm-i18n.js';
 
 const env = (...names) => names.map((n) => process.env[n]).find(Boolean) || '';
 
@@ -519,18 +521,34 @@ export async function discordBot(path, method = 'GET', payload, { reason } = {})
 }
 
 // Returns 'sent' | 'blocked' | 'off' | 'vacation' | 'unavailable' | 'error'. Never throws.
-export async function sendDM(account, { title, description, color = EMBED_COLORS.progress, url, fields = [] }) {
+// local: optional (L) => { title, description, fields? } built from lib/dm-i18n.js; with it, people who chose
+// another language get it first and the English (official) text below. lang: a language for this DM only.
+export async function sendDM(account, { title, description, color = EMBED_COLORS.progress, url, fields = [], local = null, lang = null }) {
     if (!BOT_TOKEN) return 'unavailable';
     if (!account?.discord_id) return 'error';
     if (account.dm_enabled === false) return 'off';
     // Sellers on vacation get no DMs at all, of any kind.
     if (await accountOnVacation(account).catch(() => false)) return 'vacation';
+    let footer = 'Echo Market · turn these off in the 🔔 menu';
+    if (local) {
+        const code = DM_LANGS.includes(lang) ? lang : await langFor(account.discord_id);
+        if (code !== 'en') {
+            try {
+                const loc = local(forLang(code));
+                const cut = (s, n) => (String(s || '').length > n ? String(s).slice(0, n - 1) + '…' : String(s || ''));
+                description = `${cut(loc.description, 2200)}\n\n-# 🇬🇧 English\n**${cut(title, 200)}**\n${cut(description, 1600)}`;
+                title = loc.title || title;
+                if (loc.fields) fields = loc.fields;
+                footer = dmText(code, 'footer');
+            } catch (err) { console.error('DM translation failed:', err.message); }
+        }
+    }
     try {
         const ch = await discordBot('/users/@me/channels', 'POST', { recipient_id: account.discord_id });
         let result = 'error';
         if (ch.ok && ch.json.id) {
             const msg = await discordBot(`/channels/${ch.json.id}/messages`, 'POST', {
-                embeds: [{ title, description, color, url, fields, footer: { text: 'Echo Market · turn these off in the 🔔 menu' }, timestamp: new Date().toISOString() }]
+                embeds: [{ title: String(title).slice(0, 256), description: String(description || '').slice(0, 4096), color, url, fields, footer: { text: footer }, timestamp: new Date().toISOString() }]
             });
             if (msg.ok) result = 'sent';
             // 50007 = user has DMs closed, or shares no server with the bot.
@@ -558,31 +576,32 @@ export async function dmBuyer(order, kind, extra = '', by = '') {
     const { data: buyer } = await admin().from('accounts').select('*').eq('id', order.buyer_id).maybeSingle();
     if (!buyer) return;
     const url = BUYER_URL ? `${BUYER_URL}/#orders` : undefined;
-    const seller = order.seller_airline_name ? `**${md(order.seller_airline_name)}**${order.seller_alliance ? ` (${md(order.seller_alliance)})` : ''}` : 'a seller';
     const buyerAirlines = airlineList(order).join(', ');
     const note = md(extra);
     const ref = orderRef(order);
     const listed = sharesLines(order);
-    const sellersText = listed ? 'your sellers' : seller;
-    const lines = {
-        CREATED: { title: `📦 Order ${ref} received`, color: EMBED_COLORS.request,
-            description: `Your order for ${order.total_qty} aircraft for ${buyerAirlines} (${usd(order.total_usd)}) was sent to the seller team. You'll get a DM when a seller takes it and when it's delivered.${isSeaNight(order.created_at) ? `\n\n🌙 ${SEA_NIGHT_TEXT}` : ''}` },
-        CLAIMED: { title: `🤝 Your order ${ref} was taken`, color: EMBED_COLORS.progress,
-            description: `${seller} will sell you ${order.total_qty} aircraft for ${buyerAirlines}. Watch for the sale in-game.` },
-        PROGRESS: { title: `🟡 ${ref}: ${order.filled} of ${order.total_qty} delivered`, color: EMBED_COLORS.progress,
-            description: `${by ? `**${md(by)}**` : seller} delivered more aircraft to ${buyerAirlines}.${extra ? `\n> ${note}` : ''}` },
-        JOINED: { title: `🤝 ${ref}: ${plain(by)} will also be delivering`, color: EMBED_COLORS.progress,
-            description: `**${md(by)}** joined your order to help deliver the remaining ${order.total_qty - order.filled} aircraft. Each seller lists their own aircraft in-game: buy exactly what each one listed for you (below, and on Echo Market).` },
-        HANDOFF: { title: `🔁 ${ref}: looking for a new seller`, color: EMBED_COLORS.request,
-            description: `${extra ? note : 'Your seller'} could not finish your order and passed the remaining ${order.total_qty - order.filled} aircraft to the other sellers. Nothing already delivered is lost.` },
-        FULFILLED: { title: `✅ Your order ${ref} is complete`, color: EMBED_COLORS.fulfilled,
-            description: `All ${order.total_qty} aircraft were delivered to ${buyerAirlines} by ${sellersText}. Enjoy the new fleet!` },
-        DECLINED: { title: `⛔ Your order ${ref} was declined`, color: EMBED_COLORS.declined,
-            description: `Reason: ${extra ? note : 'not given'}\nYou can place a new order any time.` }
-    }[kind];
+    const rest = order.total_qty - order.filled;
+    // In any language (lib/dm-i18n.js): L = EN for the English text, or the buyer's language.
+    const build = (L) => {
+        const seller = order.seller_airline_name ? `**${md(order.seller_airline_name)}**${order.seller_alliance ? ` (${md(order.seller_alliance)})` : ''}` : L('aSeller');
+        const v = { ref, n: order.total_qty, airlines: buyerAirlines, total: usd(order.total_usd) };
+        const msg = {
+            CREATED: { title: L('created.title', v), color: EMBED_COLORS.request,
+                description: L('created.body', v) + (isSeaNight(order.created_at) ? `\n\n🌙 ${L('seaNight')}` : '') },
+            CLAIMED: { title: L('claimed.title', v), color: EMBED_COLORS.progress, description: L('claimed.body', { ...v, seller }) },
+            PROGRESS: { title: L('progress.title', { ...v, filled: order.filled }), color: EMBED_COLORS.progress,
+                description: L('progress.body', { ...v, seller: by ? `**${md(by)}**` : seller }) + (extra ? `\n> ${note}` : '') },
+            JOINED: { title: L('joined.title', { ref, name: plain(by) }), color: EMBED_COLORS.progress, description: L('joined.body', { name: md(by), n: rest }) },
+            HANDOFF: { title: L('handoff.title', v), color: EMBED_COLORS.request, description: L('handoff.body', { seller: extra ? note : L('yourSeller'), n: rest }) },
+            FULFILLED: { title: L('fulfilled.title', v), color: EMBED_COLORS.fulfilled, description: L('fulfilled.body', { ...v, sellers: listed ? L('yourSellers') : seller }) },
+            DECLINED: { title: L('declined.title', v), color: EMBED_COLORS.declined, description: L('declined.body', { reason: extra ? note : L('notGiven') }) }
+        }[kind];
+        if (msg) msg.fields = listed && ['JOINED', 'PROGRESS', 'FULFILLED'].includes(kind) ? [{ name: L('listedEach'), value: listed }] : [];
+        return msg;
+    };
+    const lines = build(EN);
     if (!lines) return;
-    const fields = listed && ['JOINED', 'PROGRESS', 'FULFILLED'].includes(kind) ? [{ name: 'Listed by each seller', value: listed }] : [];
-    await sendDM(buyer, { ...lines, url, fields });
+    await sendDM(buyer, { ...lines, url, local: build });
 }
 
 // =====================================================================
@@ -839,6 +858,26 @@ export async function requireMarketAccess(account) {
 //  Moderation helpers: DMs that ignore the DM switch (bans and warnings must arrive), the Market
 //  Banned role, and the moderation log channel (DISCORD_LOG_CHANNEL_ID).
 // =====================================================================
+// ---- Language for DMs (lib/dm-i18n.js), per Discord account (table member_langs). 'en' when none is known.
+// self: chosen by the person on the market (a seller or admin can't change that); otherwise set by the team.
+export async function langFor(discordId) {
+    if (!discordId) return 'en';
+    const { data, error } = await admin().from('member_langs').select('lang').eq('discord_id', String(discordId)).maybeSingle();
+    if (error) return 'en';   // (no table until schema.sql is re-run)
+    return DM_LANGS.includes(data?.lang) ? data.lang : 'en';
+}
+// Returns the saved row, or null when nothing changed (team choice over the person's own one, or bad input).
+export async function saveLang(discordId, lang, { self = false, by = null } = {}) {
+    if (!discordId || !DM_LANGS.includes(lang)) return null;
+    const db = admin();
+    const { data: cur, error } = await db.from('member_langs').select('*').eq('discord_id', String(discordId)).maybeSingle();
+    if (error) throw new HttpError(503, 'Languages need a database update: an admin must re-run supabase/schema.sql.');
+    if (cur?.self && !self) return null;
+    if (cur && cur.lang === lang && cur.self === self) return cur;
+    const { data } = await db.from('member_langs').upsert({ discord_id: String(discordId), lang, self, set_by_name: by, updated_at: new Date().toISOString() }).select().single();
+    return data;
+}
+
 export async function dmDiscordUser(discordId, embed) {
     const { data: account } = await admin().from('accounts').select('*').eq('discord_id', discordId).maybeSingle();
     return sendDM({ ...(account || { discord_id: discordId }), dm_enabled: true }, embed);
@@ -936,12 +975,18 @@ export function pushEndpointAllowed(endpoint) {
     } catch { return false; }
 }
 
-export async function sendPush(accountId, { title, body, tag, url }) {
+// local: optional (L) => { title, body } (lib/dm-i18n.js): the alert in the person's language instead.
+export async function sendPush(accountId, { title, body, tag, url, local = null }) {
     if (!PUSH_AVAILABLE || !accountId) return 0;
     try {
         if ((await vacationingIds([accountId])).has(accountId)) return 0;   // on vacation: no notifications
         const { data: subs } = await admin().from('push_subscriptions').select('*').eq('account_id', accountId);
         if (!subs?.length) return 0;
+        if (local) {
+            const { data: acc } = await admin().from('accounts').select('discord_id').eq('id', accountId).maybeSingle();
+            const code = await langFor(acc?.discord_id);
+            if (code !== 'en') { const loc = local(forLang(code)); title = loc.title || title; body = loc.body || body; }
+        }
         const wp = await webpush();
         const payload = JSON.stringify({ title, body, tag, url: url || (BUYER_URL ? `${BUYER_URL}/#orders` : '/#orders') });
         let sent = 0;

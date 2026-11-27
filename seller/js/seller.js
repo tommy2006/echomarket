@@ -11,6 +11,7 @@ import {
     orderListValue, orderHelpers, deliveryShares, SellerShares, takeoverIn, TAKEOVER_HOURS, GuidedTour,
     t, tj, tx, useLang, LanguageMenu, greetingLine, setLang, savedLang
 } from './ui.js';
+import { LANGS } from './i18n.js';
 import { GUIDE } from './guide.js';
 import { VacationScene } from './vacation-scene.js';
 // Languages: the seller screens follow the language menu; admin screens (Sellers, Moderation, Community) and the Alliances statistics
@@ -2693,13 +2694,14 @@ function ModerationPanel({ target, onChanged }) {
 }
 
 function BanDialog({ target, onClose, onDone }) {
+    const [lang, langEl] = useDialogLang(target.discordId);
     const [duration, setDuration] = useState('week');
     const [reason, setReason] = useState('');
     const [busy, setBusy] = useState(false);
     const save = async () => {
         setBusy(true);
         try {
-            const r = await api('/api/admin/moderation', { action: 'ban', accountId: target.accountId || undefined, discordId: target.discordId, duration, reason: reason.trim() });
+            const r = await api('/api/admin/moderation', { action: 'ban', accountId: target.accountId || undefined, discordId: target.discordId, duration, reason: reason.trim(), lang });
             toast(`${target.name} is banned from the market. ${deliveryText(r.delivery)}`, 'success');
             onDone();
         } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
@@ -2713,17 +2715,19 @@ function BanDialog({ target, onClose, onDone }) {
             className=${`py-2.5 rounded-xl border text-sm font-bold ${duration === k ? 'bg-white text-slate-950 border-white' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}>${label}</button>`)}</div>
         <label className="block mt-4"><span className="field-label">Reason (they will see it)</span>
             <textarea value=${reason} rows="3" maxLength="500" onChange=${(e) => setReason(e.target.value)} className="input" placeholder="Which rule was broken"></textarea></label>
+        ${langEl}
     <//>`;
 }
 
 function MessageDialog({ target, onClose, onDone }) {
+    const [lang, langEl] = useDialogLang(target.discordId);
     const [kind, setKind] = useState('info');
     const [text, setText] = useState('');
     const [busy, setBusy] = useState(false);
     const save = async () => {
         setBusy(true);
         try {
-            const r = await api('/api/admin/moderation', { action: 'message', accountId: target.accountId || undefined, discordId: target.discordId, kind, body: text.trim() });
+            const r = await api('/api/admin/moderation', { action: 'message', accountId: target.accountId || undefined, discordId: target.discordId, kind, body: text.trim(), lang });
             toast(`${kind === 'warning' ? 'Warning' : 'Message'} sent. ${deliveryText(r.delivery)}`, 'success');
             if (r.autoBan) toast(autoText(r.autoBan, target.name), 'error');
             onDone();
@@ -2738,6 +2742,7 @@ function MessageDialog({ target, onClose, onDone }) {
         <textarea value=${text} rows="4" maxLength="1500" onChange=${(e) => setText(e.target.value)} className="input mt-4"
             placeholder=${kind === 'warning' ? 'What they did and what happens if it continues' : 'Your message'}></textarea>
         ${kind === 'warning' && html`<p className="text-[11px] text-slate-500 mt-2">Warnings are also posted in the moderation log channel.</p>`}
+        ${langEl}
     <//>`;
 }
 
@@ -3089,6 +3094,7 @@ function PersonRecord({ discordId, seller, userId, orders, onOpenOrder }) {
         ${!isMe && seller.is_staff && pending.length > 0 && html`<div className="space-y-2">
             ${pending.map((p) => html`<${ProposalItem} key=${p.id} p=${p} staff=${true} userId=${userId} onChanged=${load} />`)}
         </div>`}
+        ${!isMe && html`<${MemberLangRow} key=${'lang' + discordId} discordId=${discordId} />`}
         ${!isMe && (seller.is_staff ? html`<${ModerationPanel} key=${discordId} target=${target} onChanged=${load} />`
             : html`<div className="card p-4 space-y-2">
                 <p className="label text-slate-500">${t('Contact')}</p>
@@ -3107,12 +3113,13 @@ function PersonRecord({ discordId, seller, userId, orders, onOpenOrder }) {
 
 // An ordinary seller's information message (never a warning).
 function SellerMessageDialog({ target, onClose, onDone }) {
+    const [lang, langEl] = useDialogLang(target.discordId);
     const [text, setText] = useState('');
     const [busy, setBusy] = useState(false);
     const save = async () => {
         setBusy(true);
         try {
-            const r = await api('/api/admin/moderation', { action: 'message', accountId: target.accountId || undefined, discordId: target.discordId, body: text.trim() });
+            const r = await api('/api/admin/moderation', { action: 'message', accountId: target.accountId || undefined, discordId: target.discordId, body: text.trim(), lang });
             toast(r.delivery?.dm === 'sent' ? t('Message sent and logged.') : t("Message saved and logged, but the DM couldn't be delivered."), 'success');
             onDone();
         } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
@@ -3123,16 +3130,19 @@ function SellerMessageDialog({ target, onClose, onDone }) {
             <${Button} icon="send" busy=${busy} disabled=${!text.trim()} onClick=${save}>${t('Send message')}<//>`}>
         <textarea value=${text} rows="4" maxLength="1500" onChange=${(e) => setText(e.target.value)} className="input" placeholder=${t('Your message')}></textarea>
         <p className="text-[11px] text-slate-500 mt-2">${t('For a formal warning, use "Propose a warning" instead: an admin decides.')}</p>
+        ${langEl}
     <//>`;
 }
 
 function ProposeWarningDialog({ target, onClose, onDone }) {
+    const [lang, langEl] = useDialogLang(target.discordId);
     const [text, setText] = useState('');
     const [note, setNote] = useState('');
     const [busy, setBusy] = useState(false);
     const save = async () => {
         setBusy(true);
         try {
+            if (lang) await api('/api/admin/moderation', { action: 'lang', discordId: target.discordId, lang }).catch(() => null);
             await api('/api/admin/moderation', { action: 'propose', accountId: target.accountId || undefined, discordId: target.discordId, body: text.trim(), note: note.trim() });
             toast(t('Warning proposed. The admins have been told; nothing is sent to {name} until one approves it.', { name: target.name }), 'success');
             onDone();
@@ -3148,6 +3158,7 @@ function ProposeWarningDialog({ target, onClose, onDone }) {
         <label className="block mt-3"><span className="field-label">${t('Note for the admins (optional, they never see it)')}</span>
             <textarea value=${note} rows="2" maxLength="1000" onChange=${(e) => setNote(e.target.value)} className="input"
                 placeholder=${t('What happened, order number, screenshots in Discord…')}></textarea></label>
+        ${langEl}
     <//>`;
 }
 
@@ -3932,6 +3943,59 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
     </div>`;
 }
 
+// ---- The language someone gets their DMs in (lib/dm-i18n.js; table member_langs). Standard messages (order
+// updates, theft warnings, bans) arrive in it with the English below; typed text is sent as written.
+// { lang, self, set_by_name } or null when none is saved (English). self = they chose it on the market.
+function useMemberLang(discordId) {
+    const [row, setRow] = useState(undefined);   // undefined = loading
+    const load = useCallback(() => {
+        if (!discordId) return setRow(null);
+        sb.from('member_langs').select('*').eq('discord_id', String(discordId)).maybeSingle()
+            .then(({ data }) => setRow(data || null));   // (no table until schema.sql is re-run: null)
+    }, [discordId]);
+    useEffect(() => { load(); }, [load]);
+    return [row, load];
+}
+const langName = (code) => LANGS.find((l) => l.code === code)?.name || 'English';
+function LangSelect({ value, onChange, disabled = false, id }) {
+    return html`<select id=${id} value=${value} disabled=${disabled} onChange=${(e) => onChange(e.target.value)} className="input !py-1.5 !w-auto text-sm">
+        ${LANGS.map((l) => html`<option key=${l.code} value=${l.code}>${l.name}</option>`)}
+    </select>`;
+}
+// In a send dialog: which language the DM frame is in (their saved one by default). Returns [lang or null, element]:
+// null = unchanged (the server uses the saved one).
+function useDialogLang(discordId) {
+    const [row] = useMemberLang(discordId);
+    const [picked, setPicked] = useState(null);
+    const value = picked || row?.lang || 'en';
+    const el = row === undefined ? null : html`<div className="flex flex-wrap items-center gap-2 mt-3">
+        <label className="text-xs text-slate-400" htmlFor="dm-lang">${t('DM language')}</label>
+        <${LangSelect} id="dm-lang" value=${value} onChange=${setPicked} />
+        <span className="text-[11px] text-slate-500">${row?.self ? t('(their own choice on the market)') : row ? t('(set by {name})', { name: row.set_by_name || t('the team') }) : t('(none saved yet)')}</span>
+        <p className="w-full text-[11px] text-slate-500">${t('The standard part of the DM is translated, with the English below. What you type is sent as written.')}</p>
+    </div>`;
+    return [picked && picked !== row?.lang ? picked : null, el];
+}
+// Look up: see or set someone's DM language (any seller; not when they chose it themselves).
+function MemberLangRow({ discordId }) {
+    const [row, reload] = useMemberLang(discordId);
+    const [busy, setBusy] = useState(false);
+    if (row === undefined) return null;
+    const change = async (lang) => {
+        setBusy(true);
+        try { await api('/api/admin/moderation', { action: 'lang', discordId, lang }); toast(t('Language saved: their DMs now come in {lang}.', { lang: langName(lang) }), 'success'); reload(); }
+        catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
+    };
+    return html`<div className="card p-4 space-y-1.5">
+        <p className="label text-slate-500 flex items-center gap-1.5"><${Icon} name="languages" className="w-3.5 h-3.5" />${t('Language for DMs')}</p>
+        <div className="flex flex-wrap items-center gap-2">
+            <${LangSelect} value=${row?.lang || 'en'} onChange=${change} disabled=${busy || row?.self} />
+            <span className="text-xs text-slate-400">${row?.self ? t('Chosen by them on the market.') : row ? t('Set by {name}.', { name: row.set_by_name || t('the team') }) : t('Not chosen yet: English.')}</span>
+        </div>
+        <p className="text-[11px] text-slate-500">${t('Order updates, theft warnings, bans and other standard messages arrive in this language, with the English below. Set it for newcomers who never opened the market.')}</p>
+    </div>`;
+}
+
 // A Discord ID with a one-click copy button (to paste in Discord or elsewhere).
 function CopyId({ id, className = '' }) {
     const copy = (e) => { e.stopPropagation(); navigator.clipboard?.writeText(String(id)); toast(t('Discord ID copied.')); };
@@ -3951,7 +4015,7 @@ function KickAlert({ list, onClose }) {
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5"><${CopyId} id=${p.discordId} />
                 <span className="text-xs font-bold text-rose-200">${t('{n} warnings on record', { n: p.warnings })}</span></div>
         </li>`)}</ul>
-        <p className="text-sm text-slate-200 mt-3 leading-relaxed">${t('Kick or ban them from the Echo Discord server now (right-click the user → Kick / Ban), or ask a server moderator to. The market cannot do it yet.')}</p>
+        <p className="text-sm text-slate-200 mt-3 leading-relaxed">${t('They are now banned from the web market automatically, until an admin lifts it. Also kick or ban them from the Echo Discord server (right-click the user → Kick / Ban), or ask a server moderator to: the bot cannot kick yet.')}</p>
     <//>`;
 }
 

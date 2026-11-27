@@ -26,7 +26,7 @@
 // directly (RLS: sellers).
 import {
     admin, handler, requireUser, requireActiveSeller, requireAdminTraining, isStaff, accountName, body, rateLimit,
-    cleanText, md, logModeration, dmDiscordUser, EMBED_COLORS, SELLER_URL, HttpError
+    cleanText, md, logModeration, dmDiscordUser, EMBED_COLORS, SELLER_URL, HttpError, saveLang
 } from '../../lib/server.js';
 import { resolveTarget, issueBan, liftBan, sendMarketMessage, strikeBacklog } from '../../lib/moderation.js';
 
@@ -47,12 +47,21 @@ export default handler(['POST'], async (req, res) => {
     const db = admin();
 
     // ---- every seller
+    // { action: 'lang', discordId, lang }: the language someone gets their DMs in (lib/dm-i18n.js), e.g. for a
+    // newcomer who never opened the market. Refused when they chose one themselves on the market.
+    if (input.action === 'lang') {
+        await rateLimit('seller-lang:' + account.id, 60, 3600);
+        const target = await resolveTarget(input);
+        const row = await saveLang(target.discordId, String(input.lang || ''), { by: by.name });
+        if (!row) throw new HttpError(409, "They chose their language themselves on the market, so it can't be changed here.");
+        return res.json({ ok: true, lang: row });
+    }
     if ((input.action === 'message' && !staff) || input.action === 'propose' || input.action === 'withdraw') {
         await rateLimit('seller-mod:' + account.id, 20, 3600, 'You sent a lot of messages and proposals this hour. Wait a while, or ask an admin.');
         if (input.action === 'message') {
             const target = await resolveTarget(input);
             if (target.discordId === account.discord_id) throw new HttpError(400, "You can't message yourself.");
-            return res.json({ ok: true, ...(await sendMarketMessage({ target, kind: 'info', body: input.body, by, source: 'seller' })) });
+            return res.json({ ok: true, ...(await sendMarketMessage({ target, kind: 'info', body: input.body, by, source: 'seller', lang: input.lang || null })) });
         }
         if (input.action === 'propose') {
             const target = await resolveTarget(input);
@@ -95,7 +104,7 @@ export default handler(['POST'], async (req, res) => {
         case 'ban': {
             const target = await resolveTarget(input);
             if (target.discordId === account.discord_id) throw new HttpError(400, "You can't ban yourself.");
-            return res.json({ ok: true, ...(await issueBan({ target, duration: input.duration, reason: input.reason, by })) });
+            return res.json({ ok: true, ...(await issueBan({ target, duration: input.duration, reason: input.reason, by, lang: input.lang || null })) });
         }
         case 'unban': {
             const { data: ban } = await db.from('market_bans').select('*').eq('id', Number(input.banId)).maybeSingle();
@@ -103,7 +112,7 @@ export default handler(['POST'], async (req, res) => {
         }
         case 'message': {
             const target = await resolveTarget(input);
-            return res.json({ ok: true, ...(await sendMarketMessage({ target, kind: input.kind, body: input.body, by })) });
+            return res.json({ ok: true, ...(await sendMarketMessage({ target, kind: input.kind, body: input.body, by, lang: input.lang || null })) });
         }
         case 'decide': {
             const approve = input.decision === 'approve';

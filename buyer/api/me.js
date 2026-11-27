@@ -5,9 +5,11 @@
 //     budget: { tier, limit, source, expiresAt, key, celebrate }, welcomeDone }
 // { action: 'budget-seen', key }: the buyer saw the "thank you" for this reward (shown once per reward).
 // { action: 'standing' }: the Account Standing page: { level 0-4, ban, history } (no warning counts or limits).
+// { action: 'lang', lang? }: save the language the buyer chose on the market (their DMs and phone alerts use it;
+//   lib/dm-i18n.js). Without lang: just returns the saved one, { lang } (null = none).
 // { action: 'welcome-done', answers }: the buyer finished the "Cleared for takeoff" welcome (welcome.html).
 //   The quiz answers are checked here too, so the welcome can't be skipped by calling the API directly.
-import { handler, requireUser, marketStanding, budgetFor, rateLimit, admin, body, MEMBERSHIP_CHECK, HttpError } from '../lib/server.js';
+import { handler, requireUser, marketStanding, budgetFor, rateLimit, admin, body, MEMBERSHIP_CHECK, HttpError, saveLang, accountName } from '../lib/server.js';
 import { accountStanding } from '../lib/moderation.js';
 
 // The welcome quiz (welcome.html): the right answer to each question.
@@ -21,6 +23,15 @@ export default handler(['POST'], async (req, res) => {
         const key = String(input.key || '').slice(0, 60);
         await admin().from('accounts').update({ budget_seen_key: key || null }).eq('id', account.id);
         return res.json({ ok: true });
+    }
+    if (input.action === 'lang') {
+        if (!account.discord_id) return res.json({ ok: true, lang: null });
+        if (input.lang) {
+            const row = await saveLang(account.discord_id, String(input.lang), { self: true, by: accountName(account) }).catch(() => null);
+            return res.json({ ok: true, lang: row?.lang || null });
+        }
+        const { data } = await admin().from('member_langs').select('lang').eq('discord_id', account.discord_id).maybeSingle();
+        return res.json({ ok: true, lang: data?.lang || null });
     }
     if (input.action === 'standing') {
         if (!account.discord_id) return res.json({ ok: true, level: 0, ban: null, history: [] });

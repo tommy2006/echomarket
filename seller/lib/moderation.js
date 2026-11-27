@@ -6,7 +6,7 @@
 // "target" is { discordId, account (or null), name }: see resolveTarget().
 import {
     admin, accountName, cleanText, md, activeBan, banText, dmDiscordUser, setMarketBannedRole, logModeration,
-    discordBot, EMBED_COLORS, BUYER_URL, HttpError, GUILD_IDS
+    discordBot, EMBED_COLORS, BUYER_URL, HttpError, GUILD_IDS, EN, discordDate, saveLang
 } from './server.js';
 
 // Ban lengths admins can choose (desk and /market ban). 'month' bans from before November 2026 still show.
@@ -33,7 +33,8 @@ export async function resolveTarget({ accountId, discordId, name } = {}) {
 
 const via = (source) => (source === 'bot' ? ' (via Discord)' : '');
 
-export async function issueBan({ target, duration, reason, by, source = 'web' }) {
+// lang (optional): the language to DM them in (lib/dm-i18n.js); saved for them unless they chose one themselves.
+export async function issueBan({ target, duration, reason, by, source = 'web', lang = null }) {
     if (!(duration in BAN_DAYS)) throw new HttpError(400, 'Choose a ban length: 3 days, 7 days or permanent.');
     const why = cleanText(reason, 500);
     if (!why) throw new HttpError(400, 'Write the reason for the ban (the person will see it).');
@@ -48,12 +49,11 @@ export async function issueBan({ target, duration, reason, by, source = 'web' })
         ends_at: endsAt, issued_by: by.accountId || null, issued_by_name: by.name, source
     }).select().single();
     if (error) throw error;
-    const length = days ? `for ${lengthWords(days)} (${banText(ban)})` : 'permanently';
+    if (lang) await saveLang(target.discordId, lang, { by: by.name }).catch(() => null);
+    const banMsg = (L) => ({ title: L('ban.title'),
+        description: `${L('ban.body', { length: days ? L('len.days', { days, date: discordDate(endsAt) }) : L('len.permanent'), reason: md(why) })}\n\n${L('mistake')}` });
     const [dm, role, logged] = await Promise.all([
-        dmDiscordUser(target.discordId, {
-            title: '⛔ You have been banned from Echo Market', color: EMBED_COLORS.declined,
-            description: `You can't order on Echo Market ${length}.\n**Reason:** ${md(why)}\n\nIf you think this is a mistake, contact a Market Admin on the Echo Discord server.`
-        }),
+        dmDiscordUser(target.discordId, { ...banMsg(EN), color: EMBED_COLORS.declined, local: banMsg, lang }),
         setMarketBannedRole(target.discordId, true, `Market ban by ${by.name}: ${why}`),
         logModeration({
             title: '⛔ Market ban', color: EMBED_COLORS.declined,
@@ -76,10 +76,10 @@ export async function liftBan({ ban, note, by, source = 'web' }) {
     const { error } = await db.from('market_bans').update({ revoked_at: new Date().toISOString(), revoked_by_name: by.name }).eq('id', ban.id);
     if (error) throw error;
     const stillBanned = await activeBan(ban.discord_id);
+    const liftMsg = (L) => ({ title: L('lift.title'), description: `${L('lift.body')}${text ? `\n> ${md(text)}` : ''}` });
     const [dm, role, logged] = await Promise.all([
         stillBanned ? 'skipped' : dmDiscordUser(ban.discord_id, {
-            title: '✅ Your Echo Market ban was lifted', color: EMBED_COLORS.progress,
-            description: `You can use Echo Market again.${text ? `\n> ${md(text)}` : ''}`, url: BUYER_URL || undefined
+            ...liftMsg(EN), color: EMBED_COLORS.progress, url: BUYER_URL || undefined, local: liftMsg
         }),
         stillBanned ? false : setMarketBannedRole(ban.discord_id, false, `Market ban lifted by ${by.name}`),
         logModeration({
@@ -98,7 +98,10 @@ export async function liftBan({ ban, note, by, source = 'web' }) {
 // source: 'web' (seller desk, admins), 'bot' (/market commands), 'seller' (an ordinary seller's information
 // message from the desk: no warnings), 'proposal' (a warning a seller proposed and an admin approved; proposedBy
 // is that seller's name, shown in the moderation log).
-export async function sendMarketMessage({ target, kind, body, by, source = 'web', proposedBy = null }) {
+// localBody: optional (L) => the message in another language, for standard texts (theft warnings); free text is
+// never translated, only the title and signature around it. lang: the language to DM them in (saved for them
+// unless they chose one themselves).
+export async function sendMarketMessage({ target, kind, body, by, source = 'web', proposedBy = null, localBody = null, lang = null }) {
     const k = kind === 'warning' && source !== 'seller' ? 'warning' : 'info';
     const fromSeller = source === 'seller';
     const text = cleanText(body, 1500);
@@ -108,13 +111,14 @@ export async function sendMarketMessage({ target, kind, body, by, source = 'web'
         sent_by: by.accountId || null, sent_by_name: by.name, source
     }).select().single();
     if (error) throw error;
+    if (lang) await saveLang(target.discordId, lang, { by: by.name }).catch(() => null);
+    const msgFor = (L) => ({
+        title: L(k === 'warning' ? 'warning.title' : fromSeller ? 'sellerInfo.title' : 'info.title'),
+        description: `${localBody && L !== EN ? localBody(L) : md(text)}${fromSeller ? `\n\n${L('sellerSign', { name: md(by.name) })}` : ''}`
+    });
     const [dm, logged] = await Promise.all([
-        dmDiscordUser(target.discordId, k === 'warning'
-            ? { title: '⚠️ Warning from the Echo Market admins', color: EMBED_COLORS.declined, description: md(text), url: BUYER_URL || undefined }
-            : { title: fromSeller ? '📣 Message from the Echo Market seller team' : '📣 Message from the Echo Market admins', color: EMBED_COLORS.request,
-                description: fromSeller ? `${md(text)}
-
-- ${md(by.name)}, Echo Market seller` : md(text), url: BUYER_URL || undefined }),
+        dmDiscordUser(target.discordId, { ...msgFor(EN), color: k === 'warning' ? EMBED_COLORS.declined : EMBED_COLORS.request,
+            url: BUYER_URL || undefined, local: msgFor, lang }),
         logModeration({
             title: k === 'warning' ? '⚠️ Market warning' : fromSeller ? '📣 Market message (from a seller)' : '📣 Market message', color: k === 'warning' ? 0xF59E0B : EMBED_COLORS.request,
             fields: [
@@ -235,18 +239,31 @@ export async function applyStrikes(target) {
             .eq('discord_id', target.discordId).is('revoked_at', null).neq('id', ban.id);
     }
 
-    const next = what.kick ? 'Every further warning leads to another kick.'
-        : rec.count === 3 ? 'Your next warning means a **7-day** market ban.' : 'Your next warning means a **kick** from the Echo Discord server.';
-    // DM first: after a kick, the bot may no longer be able to reach them.
-    const dm = await dmDiscordUser(target.discordId, {
-        title: what.kick ? '⛔ You are being kicked from the Echo server' : '⛔ You have been banned from Echo Market', color: EMBED_COLORS.declined,
-        description: (what.kick
-            ? `You now have **${rec.count} market warnings**, so under Echo's punishment system you are kicked from the Echo Discord server.`
-            : `You now have **${rec.count} market warnings**, so under Echo's punishment system you can't order on Echo Market for ${lengthWords(what.days)} (${banText(ban)}).`)
-            + `\n\n${next}\n\nPunishments: ${POLICY_TEXT}.\n\nIf you think this is a mistake, contact a Market Admin on the Echo Discord server.`,
-        url: BUYER_URL || undefined
+    // 5 warnings and more: also banned from the web market until an admin lifts it (the kick alone doesn't stop
+    // them using the market, and the bot may not be allowed to kick yet). Never shortens or doubles a permanent ban.
+    let marketBan = null;
+    if (what.kick && !(current && !current.ends_at)) {
+        const { data: mb, error: mbErr } = await db.from('market_bans').insert({
+            discord_id: target.discordId, account_id: target.account?.id || null, duration: 'permanent', ends_at: null,
+            reason: `Automatic market ban: ${rec.count} market warnings (kick step of the punishment system). Lasts until a Market Admin lifts it.`,
+            issued_by: null, issued_by_name: AUTO_BY, source: 'auto'
+        }).select().single();
+        if (mbErr) console.error('kick-step market ban failed:', mbErr.message);
+        else {
+            marketBan = mb;
+            await db.from('market_bans').update({ revoked_at: new Date().toISOString(), revoked_by_name: `${AUTO_BY} (replaced by an automatic ban)` })
+                .eq('discord_id', target.discordId).is('revoked_at', null).neq('id', mb.id).neq('id', ban.id);
+        }
+    }
+    const strikeMsg = (L) => ({
+        title: L(what.kick ? 'kick.title' : 'ban.title'),
+        description: (what.kick ? L('auto.kick', { n: rec.count }) : L('auto.ban', { n: rec.count, days: what.days, date: discordDate(endsAt) }))
+            + `\n\n${L(what.kick ? 'next.5' : rec.count === 3 ? 'next.3' : 'next.4')}\n\n${L('policy')}\n\n${L('standing')} ${L('mistake')}`
     });
-    const role = what.kick ? null : await setMarketBannedRole(target.discordId, true, `Automatic ${what.days}-day market ban: punishment system`);
+    // DM first: after a kick, the bot may no longer be able to reach them.
+    const dm = await dmDiscordUser(target.discordId, { ...strikeMsg(EN), color: EMBED_COLORS.declined, url: BUYER_URL || undefined, local: strikeMsg });
+    const role = what.kick ? (marketBan ? await setMarketBannedRole(target.discordId, true, 'Automatic market ban: punishment system (kick step)') : null)
+        : await setMarketBannedRole(target.discordId, true, `Automatic ${what.days}-day market ban: punishment system`);
     const kick = what.kick ? await kickMember(target.discordId, `Echo Market: ${rec.count} market warnings (punishment system)`) : null;
     const short = (s) => md(String(s || '')).replace(/\s+/g, ' ').slice(0, 140);
     const list = rec.warnings.slice(-6).map((w, i, all) => `**${rec.count - all.length + i + 1}.** ${new Date(w.created_at).toISOString().slice(0, 10)} · ${md(w.sent_by_name || 'admin')}${w.source === 'theft' ? ' (plane theft)' : ''}: ${short(w.body)}`).join('\n');
@@ -255,18 +272,19 @@ export async function applyStrikes(target) {
         title: what.kick ? `👢 Automatic kick: ${rec.count} warnings` : `⛔ Automatic market ban: ${what.days} days`,
         color: what.kick ? 0x7F1D1D : EMBED_COLORS.declined,
         description: what.kick
-            ? `<@${target.discordId}> reached **${rec.count} market warnings**, so the punishment system kicks them from the server.`
+            ? `<@${target.discordId}> reached **${rec.count} market warnings**, so the punishment system kicks them from the server and bans them from the market until an admin lifts it.`
             : `<@${target.discordId}> reached **${rec.count} market warnings**, so the punishment system banned them from the market for ${what.days} days.`,
         fields: [
             { name: 'User', value: `<@${target.discordId}> (${md(target.name)})`, inline: true },
             what.kick ? { name: 'Kick', value: KICK_TEXT[kick] || kick, inline: true }
                 : { name: 'Length', value: `${what.days} days, ${banText(ban)}`, inline: true },
-            ...(what.kick ? [] : [{ name: 'Market Banned role', value: role ? 'given ✅' : '⚠️ not given (check the bot role / health page)', inline: true }]),
+            ...(what.kick ? [{ name: 'Market ban', value: marketBan ? 'until a Market Admin lifts it ✅' : 'already permanently banned', inline: true }] : []),
+            ...(role !== null ? [{ name: 'Market Banned role', value: role ? 'given ✅' : '⚠️ not given (check the bot role / health page)', inline: true }] : []),
             { name: 'Warnings on record', value: list.slice(0, 1024) || '–' },
             { name: 'Punishment system', value: `${POLICY_TEXT}. Lift a ban in the seller desk (Safety → Moderation) or with /market unban if it was a mistake.` }
         ]
     });
-    return { ban, step: rec.count, count: rec.count, kick: what.kick ? kick : null, days: what.days || null, delivery: { dm, role, logged } };
+    return { ban: marketBan || ban, step: rec.count, count: rec.count, kick: what.kick ? kick : null, days: what.days || null, marketBan: Boolean(marketBan), delivery: { dm, role, logged } };
 }
 
 // Everyone whose warnings on record already reach a punishment they haven't had (warnings given before the

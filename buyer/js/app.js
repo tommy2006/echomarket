@@ -9,7 +9,7 @@ import {
     Spinner, EchoLoader, Avatar, EmptyState, NotConfigured, notifyBrowser, displayStatus, orderListValue, orderLines, ItemProgress,
     pushSupported, needsHomeScreen, pushSubscription, enablePush, disablePush, orderRef, OrderCode, greetingFor,
     orderAirlines, airlineNames, orderAlliances, deliverableTo, orderHelpers, deliveryShares, SellerShares, GuidedTour,
-    t, tj, tx, useLang, LanguageMenu, greetingLine, setLang, savedLang
+    t, tj, tx, useLang, LanguageMenu, greetingLine, setLang, savedLang, hasSavedLang, currentLang
 } from './ui.js';
 
 // Keep in sync with lib/pricing.js (the server re-checks everything).
@@ -68,10 +68,23 @@ const refFor = (orderId) => (SERIALS[orderId] ? `#${SERIALS[orderId]}` : orderId
 
 // =========================================================================
 function App() {
-    useLang();   // re-render everything when the language changes
+    const lang = useLang();   // re-render everything when the language changes
     const [authReady, setAuthReady] = useState(false);
     const [session, setSession] = useState(null);
     const [account, setAccount] = useState(null);
+    // The language is also saved on the account (/api/me 'lang'), so DMs and phone alerts come in it too, on every
+    // device: a device that chose one sends it; a device that never chose one takes the saved one.
+    const langSynced = useRef(false);
+    useEffect(() => {
+        if (!account?.discord_id) return;
+        if (!langSynced.current) {
+            langSynced.current = true;
+            if (hasSavedLang()) api('/api/me', { action: 'lang', lang: currentLang() }).catch(() => {});
+            else api('/api/me', { action: 'lang' }).then((r) => { if (r.lang && r.lang !== currentLang()) setLang(r.lang, ['app']); }).catch(() => {});
+            return;
+        }
+        api('/api/me', { action: 'lang', lang }).catch(() => {});
+    }, [account?.discord_id, lang]);
     const [isSeller, setIsSeller] = useState(false);
     const [airlines, setAirlines] = useState([]);
     const [alliances, setAlliances] = useState([]);

@@ -530,6 +530,24 @@ alter table public.market_bans add constraint market_bans_duration_check check (
 alter table public.market_bans drop constraint if exists market_bans_auto_step_check;
 alter table public.market_bans add constraint market_bans_auto_step_check check (auto_step between 1 and 99);
 
+-- The language someone gets their DMs and phone alerts in (lib/dm-i18n.js), per Discord account, so it also works
+-- for people who never used the market. self = chosen by the person on the market (the team can't override it);
+-- otherwise set by a seller or admin (Look up, or the language picker when messaging). Sellers read; the API writes.
+create table if not exists public.member_langs (
+    discord_id   text primary key,
+    lang         text not null check (lang in ('en', 'id', 'zh', 'ko', 'bn', 'hi', 'vi', 'fil')),
+    self         boolean not null default false,
+    set_by_name  text,
+    updated_at   timestamptz not null default now()
+);
+alter table public.member_langs enable row level security;
+drop policy if exists "member langs: seller read" on public.member_langs;
+create policy "member langs: seller read" on public.member_langs for select to authenticated using (public.is_seller());
+grant select on public.member_langs to authenticated;
+revoke insert, update, delete, truncate, references, trigger on public.member_langs from authenticated;
+revoke all on public.member_langs from anon;
+grant all on public.member_langs to service_role;
+
 -- Messages from Market Admins to a buyer (information or a formal warning). Shown in the buyer's
 -- notifications and sent as a Discord DM.
 create table if not exists public.market_messages (

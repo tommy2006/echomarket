@@ -16,7 +16,7 @@
 // None of these tables is readable from the browser except announcements: everything goes through here.
 import {
     admin, handler, requireUser, requireActiveSeller, requireAdminTraining, isStaff, accountName, body, cleanText, rateLimit, sendDM, syncDiscord,
-    budgetFor, BUDGET_TIERS, BUYER_URL, EMBED_COLORS, HttpError
+    budgetFor, BUDGET_TIERS, BUYER_URL, EMBED_COLORS, HttpError, EN, discordDate
 } from '../../lib/server.js';
 
 const OPEN = ['PENDING', 'CLAIMED', 'PARTIAL'];
@@ -91,16 +91,13 @@ export default handler(['POST'], async (req, res) => {
             }).select().single();
             if (error?.code === '23514' || error?.code === 'PGRST204') throw new HttpError(503, 'Custom rewards need a database update: re-run supabase/schema.sql.');
             need(error);
-            const until = expiresAt ? ` until ${new Date(expiresAt).toUTCString().replace(/ \d\d:\d\d:\d\d GMT/, '')}` : '';
             const now = await budgetFor(buyer);   // with every reward they have, this one included
-            const dm = await sendDM(buyer, {
-                title: '🎉 Your Echo Market daily budget was raised!',
-                color: EMBED_COLORS.request,
-                description: extra
-                    ? `Congratulations, and thank you for being part of the Echo Alliances community! As a reward, you get **${usdB(extra)} extra** daily market budget${until}: your daily budget is now **${usdB(now.limit)}** (normally ${usdB(BUDGET_TIERS[0].limit)}).`
-                    : `Thank you for your active dedication to the Echo Alliances community! As a thank-you, your daily market budget is now **${usdB(now.limit)}**${until} (normally ${usdB(BUDGET_TIERS[0].limit)}).`,
-                url: BUYER_URL || undefined
-            });
+            const rewardMsg = (L) => {
+                const until = expiresAt ? L('budget.until', { date: discordDate(expiresAt) }) : '';
+                const v = { extra: usdB(extra), limit: usdB(now.limit), normal: usdB(BUDGET_TIERS[0].limit), until };
+                return { title: L('budget.title'), description: L(extra ? 'budget.extra' : 'budget.raised', v) };
+            };
+            const dm = await sendDM(buyer, { ...rewardMsg(EN), local: rewardMsg, color: EMBED_COLORS.request, url: BUYER_URL || undefined });
             return res.json({ ok: true, reward, dm });
         }
 

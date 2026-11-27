@@ -8,10 +8,10 @@
 // no build step: edit, push, Vercel deploys. Syntax cheat-sheet:
 //   html`<div className="x" onClick=${fn}>${value}</div>`
 //   html`<${Component} prop=${value} />`      (components need ${} around the name)
-import { t, tj, tx, plural, currentLang, onLangChange, setLang, savedLang, languageMenu } from './i18n.js';
+import { t, tj, tx, plural, currentLang, onLangChange, setLang, savedLang, hasSavedLang, languageMenu } from './i18n.js';
 const { useState, useEffect, useMemo, useRef, useCallback } = React;
 export { useState, useEffect, useMemo, useRef, useCallback };
-export { t, tj, tx, plural, currentLang, setLang, savedLang };
+export { t, tj, tx, plural, currentLang, setLang, savedLang, hasSavedLang };
 export const html = htm.bind(React.createElement);
 
 // ------------------------------------------------------------------ language
