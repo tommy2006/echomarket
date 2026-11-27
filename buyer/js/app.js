@@ -30,6 +30,7 @@ const LS_DEFAULT_AIRLINE = 'echo_default_airline_v2';
 const LS_PRICE_LEVEL = 'echo_price_level_v2';
 const LS_TOUR = 'echo_tour_done_v1:';   // + user id
 const LS_RULES = 'echo_rules_seen_v1:'; // + user id (backup for accounts.rules_seen_at)
+const LS_PUNISHMENTS = 'echo_punishment_notice_v1';   // the one-time pop-up about the punishment system was shown
 
 // The alliance's market rules (docs/market-rules.txt), word for word.
 const MARKET_RULES = [
@@ -101,6 +102,7 @@ function App() {
     const [seenAnnouncements, setSeenAnnouncements] = useState(() => store.get(LS_ANNOUNCEMENTS, []));
     const [celebrated, setCelebrated] = useState(false);                 // the budget "thank you" was closed
     const [nightNotice, setNightNotice] = useState(false);               // order sent during the SEA night
+    const [punishSeen, setPunishSeen] = useState(() => Boolean(store.get(LS_PUNISHMENTS, false)));   // one-time pop-up
     const [rulesFirst, setRulesFirst] = useState(false);   // first time: "I understand" marks them as read
 
     const userId = session?.user?.id;
@@ -313,7 +315,11 @@ function App() {
     const shared = { session, account, airlines, alliances, orders, events, pricelist, cart, priceLevel, dataReady };
     // One pop-up at a time: rules first, then the budget "thank you", then announcements (the tour waits for rules).
     const celebrate = session && standing?.budget?.celebrate && !celebrated && !rulesOpen && !tourOpen;
-    const nextAnnouncement = !rulesOpen && !celebrate && !tourOpen && !nightNotice ? announcements.find((a) => !seenAnnouncements.includes(a.id)) : null;
+    // The punishment system and re-list rule (27 November 2026): a one-time pop-up for everyone signed in, after
+    // the rules and the tour. New buyers also learn it in the welcome walkthrough; it stays in the rules window.
+    const punishNotice = session && account && !punishSeen && !rulesOpen && !celebrate && !tourOpen && !nightNotice;
+    const seePunish = () => { store.set(LS_PUNISHMENTS, true); setPunishSeen(true); };
+    const nextAnnouncement = !rulesOpen && !celebrate && !tourOpen && !nightNotice && !punishNotice ? announcements.find((a) => !seenAnnouncements.includes(a.id)) : null;
 
     return html`<div className="min-h-screen pb-28 md:pb-12">
         <${Header} ...${shared} view=${view} cartCount=${cartCount} unread=${unread} isSeller=${isSeller}
@@ -382,6 +388,11 @@ function App() {
         ${nightNotice && html`<${Modal} open=${true} onClose=${() => setNightNotice(false)} title=${t('🌙 Your order is in, expect a wait')} size="sm"
             footer=${html`<${Button} onClick=${() => setNightNotice(false)}>${t('Got it')}<//>`}>
             <p className="text-sm text-slate-200 leading-relaxed">${t(SEA_NIGHT_TEXT)}</p>
+        <//>`}
+        ${punishNotice && html`<${Modal} open=${true} onClose=${seePunish} size="sm" title=${t('📢 New: punishment system')}
+            subtitle=${t('The Echo server moderators and the market now follow the same rules.')}
+            footer=${html`<${LanguageMenu} packs=${['app']} up=${true} className="mr-auto" /><${Button} icon="check" onClick=${seePunish}>${t('Got it')}<//>`}>
+            <${PunishmentInfo} />
         <//>`}
         ${nextAnnouncement && html`<${Modal} open=${true} onClose=${() => seeAnnouncement(nextAnnouncement.id)} size="sm"
             title=${nextAnnouncement.title || t('📣 Notice from the Market Admins')} subtitle=${`${nextAnnouncement.created_by_name || t('Market Admins')} · ${timeAgo(nextAnnouncement.created_at)}`}
@@ -493,8 +504,32 @@ function RulesModal({ first, onClose }) {
                 <span>${rule}</span>
             </li>`)}
         </ol>
-        <p className="text-xs text-slate-500 mt-4">${t('Breaking the rules can lead to a warning or a market ban.')}</p>
+        <div className="mt-5 pt-4 border-t border-slate-800"><${PunishmentInfo} /></div>
     <//>`;
+}
+
+// The punishment system and the 24-hour re-list rule (Echo server moderators and the market, 27 November 2026).
+// Shown once as a pop-up, and always in the rules window. Seller desk: lib/moderation.js applies it.
+function PunishmentInfo() {
+    const steps = [[3, t('3-day market ban'), '#FB923C'], [4, t('7-day market ban'), '#F43F5E'], [5, t('Kick from the Echo server'), '#DC2626']];
+    return html`<div className="space-y-4">
+        <div>
+            <p className="text-sm font-extrabold text-white flex items-center gap-2"><${Icon} name="rotate-ccw" className="w-4 h-4 text-sky-300" />${t("Bought planes that weren't ordered for you?")}</p>
+            <ul className="mt-2 space-y-1.5 text-sm text-slate-200 leading-relaxed">
+                <li className="flex gap-2"><span className="text-amber-300">⚠️</span><span>${t('You get a warning on your Echo Market record (by DM), and a reminder in #market-chat.')}</span></li>
+                <li className="flex gap-2"><span className="text-emerald-300">✅</span><span>${t('Re-list the planes for their buyer within 24 hours, and the warning is removed from your record.')}</span></li>
+                <li className="flex gap-2"><span className="text-rose-300">⛔</span><span>${t('Re-listed later, or not at all: the warning stays.')}</span></li>
+            </ul>
+        </div>
+        <div>
+            <p className="text-sm font-extrabold text-white flex items-center gap-2"><${Icon} name="gavel" className="w-4 h-4 text-rose-300" />${t('Punishments')}</p>
+            <ol className="mt-2 grid grid-cols-3 gap-2">${steps.map(([n, label, color]) => html`<li key=${n} className="p-2.5 rounded-2xl border border-slate-800 bg-slate-950/60 text-center">
+                <p className="text-lg font-black" style=${{ color }}>${t('{n} warnings', { n })}</p>
+                <p className="text-[11px] text-slate-300 leading-tight mt-0.5">${label}</p>
+            </li>`)}</ol>
+            <p className="text-xs text-slate-500 mt-2">${t('Bans already running stay as they are. Your record is always under Account standing in the menu.')}</p>
+        </div>
+    </div>`;
 }
 
 // "The market rules are in English (the official version)." in the chosen language; nothing in English.
@@ -1914,11 +1949,11 @@ function StandingModal({ account, onClose }) {
         <div className="mt-6 pt-4 border-t border-slate-800">
             <p className="label text-slate-500 mb-2">${t('Your record')}</p>
             ${!data.history.length ? html`<p className="text-sm text-slate-400 flex items-center gap-2"><${Icon} name="sparkles" className="w-4 h-4 text-emerald-300" />${t('Nothing on your record. Keep it up!')}</p>`
-            : html`<ul className="space-y-2">${data.history.map((h, i) => html`<li key=${i} className=${`flex gap-3 p-3 rounded-2xl border ${h.type === 'ban' ? (h.state === 'active' ? 'border-rose-500/40 bg-rose-500/[0.07]' : 'border-slate-800 bg-slate-950/60') : 'border-amber-500/25 bg-amber-500/[0.05]'}`}>
-                <${Icon} name=${h.type === 'ban' ? 'ban' : 'triangle-alert'} className=${`w-4 h-4 mt-0.5 shrink-0 ${h.type === 'ban' ? (h.state === 'active' ? 'text-rose-300' : 'text-slate-400') : 'text-amber-300'}`} />
+            : html`<ul className="space-y-2">${data.history.map((h, i) => html`<li key=${i} className=${`flex gap-3 p-3 rounded-2xl border ${h.type !== 'warning' ? (h.state === 'active' ? 'border-rose-500/40 bg-rose-500/[0.07]' : 'border-slate-800 bg-slate-950/60') : 'border-amber-500/25 bg-amber-500/[0.05]'}`}>
+                <${Icon} name=${h.type !== 'warning' ? 'ban' : 'triangle-alert'} className=${`w-4 h-4 mt-0.5 shrink-0 ${h.type !== 'warning' ? (h.state === 'active' ? 'text-rose-300' : 'text-slate-400') : 'text-amber-300'}`} />
                 <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-white">${h.type === 'ban'
-                        ? `${h.duration === 'permanent' ? t('Permanent market ban') : h.duration === 'month' ? t('Market ban: one month') : t('Market ban: one week')} · ${h.state === 'active' ? (h.ends_at ? t('until {date}', { date: fmtDate(h.ends_at) }) : t('active')) : h.state === 'lifted' ? t('lifted') : t('ended')}`
+                    <p className="text-sm font-bold text-white">${h.type === 'kick' ? t('Kicked from the Echo server') : h.type === 'ban'
+                        ? `${h.duration === 'permanent' ? t('Permanent market ban') : h.duration === 'month' ? t('Market ban: one month') : h.duration === 'days3' ? t('Market ban: three days') : t('Market ban: one week')} · ${h.state === 'active' ? (h.ends_at ? t('until {date}', { date: fmtDate(h.ends_at) }) : t('active')) : h.state === 'lifted' ? t('lifted') : t('ended')}`
                         : h.theft ? t('Warning: plane theft') : t('Warning')}</p>
                     <p className="text-xs text-slate-300 mt-0.5 whitespace-pre-line break-words">${h.text}</p>
                     <p className="text-[11px] text-slate-500 mt-1">${fmtDate(h.at)}</p>

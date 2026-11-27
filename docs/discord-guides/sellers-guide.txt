@@ -28,8 +28,11 @@ If an order is still unfinished **12 hours** after it was taken, any other selle
 If a buyer reports that planes listed for them were bought by someone else, you get a **DM**. Check in-game who bought them, then on the order choose:
 > **Theft confirmed**: logged in the moderation channel. Add every culprit's Discord ID (one or several) to warn them automatically, or pick **Under investigation** if you don't know yet.
 > **Not a theft**: tell the buyer what you found.
-**Found out who did it?** Any seller can warn them: front page → **Theft reports** → **Identify & warn culprits** (right-click the user in Discord → *Copy User ID*).
-Warned culprits re-listed the planes? Check in-game, then **Clear theft**.
+**Found out who did it?** Any seller can warn them: **Safety → Theft reports** → **Identify & warn culprits** (right-click the user in Discord → *Copy User ID*).
+**Sellers' guidelines**
+> 1. Identify the thief. 2. Warn them on the website. 3. Remind them in #market-chat (*market-chat reminder* next to their name copies the message).
+> 4. Re-listed within **24 hours** → **Clear warning** next to their name. 5. Later → the warning stays. 6. Never → a seller re-lists the planes, then **Close theft report**.
+-# Punishments: 3 warnings = 3-day market ban · 4 = 7-day ban · 5 = kick. Reports are closed by the sellers on the order, Lead Ambassadors and Market Admins.
 
 ## Messages
 Buyers can write to the seller team after **24 hours**. Reply from the order, and keep it short: *no full conversations in tickets.*

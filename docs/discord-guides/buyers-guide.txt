@@ -26,3 +26,10 @@ Not fully delivered after **24 hours**? Open it under **Orders → Contact the s
 Planes gone before you could buy them? Press **Report missing planes** on the order and say how many and which type. *The sellers check in-game who took them.*
 
 > ⚠️ Only buy planes **you** ordered, and never re-sell market planes outside the alliance.
+
+## 6 · Re-listing & punishments
+Bought planes that weren't ordered for you? You get a **warning** on your record (DM) and a reminder in #market-chat.
+> ✅ **Re-list them for their buyer within 24 hours** → the warning is removed from your record.
+> ⛔ Later, or not at all → the warning stays.
+**Punishment system** (Echo server moderators and the market): **3 warnings** = 3-day market ban · **4** = 7-day market ban · **5** = kick from the Echo server.
+-# Bans already running stay as they are. Your record: market menu → **Account standing**.

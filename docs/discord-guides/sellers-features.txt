@@ -60,11 +60,13 @@ Everything the desk can do, in one place. **<https://desk.echoalliances.com>**
 
 ## 🚨 Missing planes & thefts
 - **Missing-plane report:** you get a DM when a buyer says planes listed for them were bought by someone else. On vacation you get nothing: the buyer is told and can ask the other sellers to re-list early (a post here in the new-orders channel).
-- **Theft confirmed / Not a theft:** close the report on the order; the buyer sees your note.
+- **Sellers' guidelines:** 1 identify the thief · 2 warn them on the website · 3 remind them in #market-chat · 4 re-listed within 24 h → *Clear warning* · 5 later → the warning stays · 6 never → a seller re-lists and closes the report.
+- **Theft confirmed / Not a theft:** close the report on the order; the buyer sees your note. Sellers on the order, Lead Ambassadors and Market Admins only.
 - **Warn culprits:** add one or more Discord IDs to warn them automatically, or choose *Under investigation*.
 - **Safety → Theft reports:** *Needs attention*, *Confirmed thefts*, *All reports*; anyone can *Identify & warn culprits* later.
-- **Clear theft:** the thief re-listed the planes for the buyer; their warning stays on record.
-- **Clear from record:** remove a wrong warning (sellers on that order and admins).
+- **market-chat reminder:** next to each culprit: amount + aircraft type → copy the ready-made reminder for #market-chat.
+- **Clear warning:** next to each culprit, any time: re-listed within 24 hours → their theft warning leaves their record.
+- **Close theft report:** planes listed for the buyer again (by the thief, or by a seller if the thief never did), with or without a warning on record.
 - **Close investigation:** culprit couldn't be identified.
 
 ━━━━━━━━━━━━━━━━━━━━
@@ -81,9 +83,9 @@ Everything the desk can do, in one place. **<https://desk.echoalliances.com>**
 - **Manage → Sellers → Sellers' Cup:** start a knockout Cup (name, seeding, round length, bracket size, pairings, channel); cancel it or disqualify a seller.
 
 ## 🛡️ Admins only (continued)
-- **Safety → Moderation → Market ban:** ban a Discord account for 1 week, 1 month or permanently (all their airlines, DM + Market Banned role + log).
+- **Safety → Moderation → Market ban:** ban a Discord account for 3 days, 7 days or permanently (all their airlines, DM + Market Banned role + log).
 - **Moderation → Lift ban:** end a ban early.
-- **Warning policy (automatic):** 3 warnings = 1-week ban; 3 more after it = permanent ban (DM + role + log). *Check older warnings* applies it to earlier warnings.
+- **Punishment system (automatic):** 3 warnings = 3-day market ban · 4 = 7-day market ban · 5 = kick from the Echo server (DM + log). *Check warnings* applies it to warnings already on record.
 - **Moderation → Send message:** an *Information* or *Warning* message to anyone by Discord ID (market notice + DM; warnings are logged).
 - **Moderation → Bot commands:** install/update the Discord slash commands and choose the ordering channel(s).
 - **Manage → Community → Announcements:** a pop-up for every buyer plus a home banner until you delete it.

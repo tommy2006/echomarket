@@ -1,6 +1,6 @@
 // Built by scripts/build-i18n.mjs from i18n/id.json: edit that file, then run "npm run sync".
 export default {
- "<b>Consequences:</b> a confirmed theft gives a warning, and repeat cases lead to market bans, fully at the admins' discretion. Every incident is recorded on your disciplinary record. You must follow the seller team's follow-up instruction (it could be a re-list).": "<b>Konsekuensi:</b> pencurian yang terkonfirmasi mendapat peringatan, dan pengulangan berujung ban dari pasar, sepenuhnya atas keputusan admin. Setiap insiden dicatat di catatan disiplinmu. Kamu wajib mengikuti instruksi lanjutan dari tim penjual (bisa berupa memasang ulang).",
+ "<b>Consequences:</b> a confirmed theft gives a warning on your disciplinary record; re-list the planes within 24 hours to have it removed. Punishment system: <b>3 warnings</b> = 3-day market ban, <b>4</b> = 7-day market ban, <b>5</b> = kick from the Echo server.": "<b>Konsekuensi:</b> pencurian yang terkonfirmasi memberi peringatan di catatan disiplinmu; list ulang pesawatnya dalam 24 jam agar peringatan dihapus. Sistem hukuman: <b>3 peringatan</b> = ban market 3 hari, <b>4</b> = ban market 7 hari, <b>5</b> = kick dari server Echo.",
  "A cheap A350 is listed by an airline that isn't your seller and isn't in #ffa-listings. What is the first thing you should do?": "Sebuah A350 murah dipasang oleh maskapai yang bukan penjualmu dan tidak ada di #ffa-listings. Apa yang pertama kali harus kamu lakukan?",
  "A cheap listing that isn't yours": "Listing murah yang bukan milikmu",
  "A discounted A350 from an airline that isn't your seller, and not in #ffa-listings, belongs to another buyer, however tempting.": "A350 diskon dari maskapai yang bukan penjualmu, dan tidak ada di #ffa-listings, adalah milik pembeli lain, semenggoda apa pun.",
@@ -64,7 +64,7 @@ export default {
  "TWY A · HOW DELIVERY WORKS": "TWY A · CARA KERJA PENGIRIMAN",
  "Takeoff": "Lepas landas",
  "Tell #market-chat or an admin and follow the seller team's instruction (e.g. re-list at the same price)": "Beri tahu #market-chat atau admin dan ikuti instruksi tim penjual (mis. pasang ulang dengan harga yang sama)",
- "Tell <b>#market-chat</b> or an admin right away, and follow the seller team's instruction (for example: re-list the same planes at the same price for the real buyer). Owning up quickly counts in your favour.": "Segera beri tahu <b>#market-chat</b> atau admin, dan ikuti instruksi tim penjual (misalnya: pasang ulang pesawat yang sama dengan harga yang sama untuk pembeli sebenarnya). Mengaku dengan cepat akan menguntungkanmu.",
+ "Tell <b>#market-chat</b> or an admin right away, and re-list the same planes at the same price for the real buyer. Re-listed <b>within 24 hours</b>, the warning is removed from your record.": "Segera beri tahu <b>#market-chat</b> atau admin, lalu list ulang pesawat yang sama dengan harga yang sama untuk pembeli aslinya. Jika di-list ulang <b>dalam 24 jam</b>, peringatan dihapus dari catatanmu.",
  "The aircraft market of Echo Alliances: sellers in the alliance sell you brand-new aircraft below the in-game list price.": "Pasar pesawat Echo Alliances: penjual di aliansi menjual pesawat baru kepadamu di bawah harga daftar di dalam game.",
  "The market rules": "Aturan pasar",
  "The wrong model": "Model yang salah",

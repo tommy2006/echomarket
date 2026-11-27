@@ -152,17 +152,18 @@ const exhibits = () => [
         ]
     },
     {
-        kind: t('Prop · Shield'), title: t('Theft reports'), short: t('Confirm, warn every culprit, clear'),
+        kind: t('Prop · Shield'), title: t('Theft reports'), short: t('Identify, warn, remind, clear'),
         lines: [
             t('A buyer reports missing planes: the sellers on the order and the admins get a DM.'),
             t('Check in-game, then confirm the theft with every culprit\'s Discord ID, or <b>Under investigation</b>.'),
-            t('Any seller can warn culprits later from <b>Theft reports</b> on the front page.')
+            t('Any seller can warn culprits later from <b>Theft reports</b> on the front page.'),
+            t('Remind them in market-chat. Re-listed within 24 hours: <b>Clear warning</b>. Later: the warning stays.')
         ],
         detail: [
             [t('Confirm'), t('<b>Theft confirmed</b> → I know who: add one or more Discord IDs (right-click the user → Copy User ID). Each gets an automatic warning: DM, moderation log, disciplinary record.')],
             [t('Not sure yet'), t('Choose <b>Under investigation</b>. Found them later? <b>Identify & warn culprits</b>. Never found? Close the investigation.')],
             [t('Not a theft'), t('Tell the buyer what you found, e.g. the planes are still listed.')],
-            [t('Clear theft'), t('Once the culprits re-listed the planes for the buyer (checked in-game), clear it: the buyer is told to buy them.')]
+            [t('Close the report'), t('The planes are listed for the buyer again (by the thief, or by a seller if the thief never did): close it, and the buyer is told to buy them. Sellers on the order, Lead Ambassadors and Market Admins.')]
         ]
     },
     {
@@ -218,7 +219,7 @@ const exhibits = () => [
         ],
         detail: [
             [t('Be fair'), t('Warn before you ban, unless it is a clear theft or abuse. Always write a clear reason: the member sees it.')],
-            [t('Ban lengths'), t('A week, a month or permanently. Lift a ban early with <b>Lift ban</b> if the member made it right.')],
+            [t('Ban lengths'), t('3 days, 7 days or permanently. Automatic: 3 warnings = 3-day ban, 4 = 7-day ban, 5 = kick from the server. Lift a ban early with <b>Lift ban</b> if the member made it right.')],
             [t('Slash commands'), t('<b>/market</b> in Discord lets admins ban, unban, warn, message and look up a member without opening the desk.')],
             [t('Ordering channels'), t('Choose which Discord channels allow ordering with /order, in Moderation.')]
         ]

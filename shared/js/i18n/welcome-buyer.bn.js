@@ -1,6 +1,6 @@
 // Built by scripts/build-i18n.mjs from i18n/bn.json: edit that file, then run "npm run sync".
 export default {
- "<b>Consequences:</b> a confirmed theft gives a warning, and repeat cases lead to market bans, fully at the admins' discretion. Every incident is recorded on your disciplinary record. You must follow the seller team's follow-up instruction (it could be a re-list).": "<b>পরিণতি:</b> নিশ্চিত চুরিতে সতর্কবার্তা দেওয়া হয়, আর বারবার করলে মার্কেট ব্যান হয়, যা সম্পূর্ণ অ্যাডমিনদের বিবেচনায়। প্রতিটি ঘটনা আপনার শৃঙ্খলা রেকর্ডে লেখা থাকে। আপনাকে বিক্রেতা দলের পরবর্তী নির্দেশ মানতে হবে (সেটা আবার লিস্ট করাও হতে পারে)।",
+ "<b>Consequences:</b> a confirmed theft gives a warning on your disciplinary record; re-list the planes within 24 hours to have it removed. Punishment system: <b>3 warnings</b> = 3-day market ban, <b>4</b> = 7-day market ban, <b>5</b> = kick from the Echo server.": "<b>পরিণাম:</b> নিশ্চিত চুরিতে আপনার শৃঙ্খলা রেকর্ডে একটি সতর্কবার্তা যোগ হয়; ২৪ ঘণ্টার মধ্যে বিমানগুলো আবার লিস্ট করলে তা মুছে যায়। শাস্তি ব্যবস্থা: <b>৩টি সতর্কবার্তা</b> = ৩ দিনের মার্কেট ব্যান, <b>৪টি</b> = ৭ দিনের মার্কেট ব্যান, <b>৫টি</b> = Echo সার্ভার থেকে কিক।",
  "A cheap A350 is listed by an airline that isn't your seller and isn't in #ffa-listings. What is the first thing you should do?": "একটি সস্তা A350 এমন একটি এয়ারলাইন লিস্ট করেছে যা আপনার বিক্রেতা নয় এবং #ffa-listings-এও নেই। প্রথমে আপনার কী করা উচিত?",
  "A cheap listing that isn't yours": "আপনার নয় এমন সস্তা লিস্টিং",
  "A discounted A350 from an airline that isn't your seller, and not in #ffa-listings, belongs to another buyer, however tempting.": "আপনার বিক্রেতা নয় এমন এয়ারলাইনের ছাড়ে থাকা A350, যা #ffa-listings-এও নেই, সেটি অন্য ক্রেতার, যত লোভনীয়ই হোক।",
@@ -64,7 +64,7 @@ export default {
  "TWY A · HOW DELIVERY WORKS": "TWY A · ডেলিভারি কীভাবে কাজ করে",
  "Takeoff": "উড্ডয়ন",
  "Tell #market-chat or an admin and follow the seller team's instruction (e.g. re-list at the same price)": "#market-chat বা একজন অ্যাডমিনকে জানাই এবং বিক্রেতা দলের নির্দেশ মানি (যেমন একই দামে আবার লিস্ট করা)",
- "Tell <b>#market-chat</b> or an admin right away, and follow the seller team's instruction (for example: re-list the same planes at the same price for the real buyer). Owning up quickly counts in your favour.": "সঙ্গে সঙ্গে <b>#market-chat</b> বা একজন অ্যাডমিনকে জানান, এবং বিক্রেতা দলের নির্দেশ মানুন (যেমন: আসল ক্রেতার জন্য একই বিমান একই দামে আবার লিস্ট করা)। দ্রুত স্বীকার করলে তা আপনার পক্ষে যায়।",
+ "Tell <b>#market-chat</b> or an admin right away, and re-list the same planes at the same price for the real buyer. Re-listed <b>within 24 hours</b>, the warning is removed from your record.": "সঙ্গে সঙ্গে <b>#market-chat</b> বা একজন অ্যাডমিনকে জানান, আর আসল ক্রেতার জন্য একই বিমান একই দামে আবার লিস্ট করুন। <b>২৪ ঘণ্টার মধ্যে</b> আবার লিস্ট করলে সতর্কবার্তা আপনার রেকর্ড থেকে মুছে যায়।",
  "The aircraft market of Echo Alliances: sellers in the alliance sell you brand-new aircraft below the in-game list price.": "Echo Alliances-এর বিমান মার্কেট: অ্যালায়েন্সের বিক্রেতারা গেমের লিস্ট মূল্যের চেয়ে কম দামে আপনাকে একেবারে নতুন বিমান বিক্রি করেন।",
  "The market rules": "মার্কেটের নিয়ম",
  "The wrong model": "ভুল মডেল",

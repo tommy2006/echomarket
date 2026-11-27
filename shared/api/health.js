@@ -199,6 +199,11 @@ export default async function handler(req, res) {
                     add('Discord roles', 'bot can give the Market Banned role', Boolean(ok),
                         ok ? 'yes' : !canManage ? 'the bot has no "Manage Roles" permission' : 'the bot\'s role is below Market Banned',
                         'Server Settings → Roles: give the bot\'s role (Echo Market) the "Manage Roles" permission and drag it ABOVE Market Banned.');
+                    // Punishment system: 5 warnings → the bot kicks the member (lib/moderation.js).
+                    const canKick = (perms & 0x2n) !== 0n || (perms & 0x8n) !== 0n;
+                    add('Discord roles', 'bot can kick (punishment system: 5 warnings)', canKick,
+                        canKick ? 'yes (members whose top role is below the bot\'s)' : 'no "Kick Members" permission: kicks are logged for a moderator to do by hand',
+                        'Server Settings → Roles: give the bot\'s role (Echo Market) the "Kick Members" permission.');
                 }
                 // Vacation / Order Pings roles and the order channels hidden during vacations (lib/discord-sync.js).
                 if (APP === 'seller') {

@@ -2570,21 +2570,28 @@ function SellerThread({ order, messages, onMessage }) {
 }
 
 // ---------------------------------------------------------------- moderation (admins)
-const BAN_LENGTHS = [['week', '1 week'], ['month', '1 month'], ['permanent', 'Permanent']];
+const BAN_LENGTHS = [['days3', '3 days'], ['week', '7 days'], ['permanent', 'Permanent']];
 const banUntil = (b) => (b.ends_at ? `until ${fmtDate(b.ends_at)}` : 'permanent');
+// A record line for a ban, or for a kick (the punishment system at 5 warnings, stored with the bans).
+const banLabel = (b) => (b.duration === 'kick' ? `👢 ${t('Kicked from the Echo server')}`
+    : `⛔ ${t('Market ban ({length})', { length: { days3: t('3 days'), week: t('7 days'), month: t('1 month'), permanent: t('permanent') }[b.duration] || b.duration })}`);
 const isActiveBan = (b) => !b.revoked_at && (!b.ends_at || new Date(b.ends_at).getTime() > Date.now());
-// The leaders' warning policy (applied by the server, lib/moderation.js): STRIKES warnings → automatic one-week
-// ban; STRIKES more after it → automatic permanent ban. Staff see the count; buyers only see a level.
+// Echo's punishment system (applied by the server, lib/moderation.js), counted on the warnings on record:
+// 3 → automatic 3-day market ban · 4 → 7-day ban · 5 → kick from the Discord server (again with each further
+// warning). Staff see the count; buyers only see a level.
 const STRIKES = 3;
+const KICK_AT = 5;
 function strikePolicy(bans, warnings) {
-    const autos = bans.filter((b) => b.auto_step).sort((a, b) => a.created_at.localeCompare(b.created_at));
-    const last = autos[autos.length - 1];
-    const step = autos.reduce((m, b) => Math.max(m, b.auto_step), 0);
-    const count = Math.min(STRIKES, warnings.filter((w) => !last || w.created_at > last.created_at).length);
-    const text = step >= 2 ? 'Warning policy: final step reached (automatic permanent ban).'
-        : `Warning policy: ${count} of ${STRIKES} warnings towards ${step ? 'a permanent ban (after their automatic one-week ban)' : 'an automatic one-week ban'}.`;
-    return { step, count, text };
+    const count = warnings.length;
+    const text = count < 3 ? t('Punishment system: {n} of 3 warnings before a 3-day market ban.', { n: count })
+        : count === 3 ? t('Punishment system: 3 warnings (3-day market ban). The next one means a 7-day ban.')
+        : count === 4 ? t('Punishment system: 4 warnings (7-day market ban). The next one means a kick from the server.')
+        : t('Punishment system: {n} warnings: kicked from the server, again with every further warning.', { n: count });
+    return { count, text };
 }
+// What an automatic punishment did, for toasts after a warning.
+const autoText = (a, name) => a.kick ? `Punishment system: ${name} reached ${a.count} warnings and is kicked from the server (${a.kick}). Logged.`
+    : `Punishment system: ${name} reached ${a.count} warnings and got an automatic ${a.days}-day market ban (DMed and logged).`;
 const deliveryText = (d = {}) => [d.dm === 'sent' ? 'DM sent' : d.dm && d.dm !== 'skipped' ? "DM couldn't be delivered" : null,
     d.role === true ? 'Market Banned role updated' : d.role === false ? 'role not changed (check the health page)' : null,
     d.logged ? 'logged' : d.logged === false ? 'not logged (no log channel)' : null].filter(Boolean).join(' · ');
@@ -2618,7 +2625,7 @@ function BuyerRecord({ discordId }) {
         </div>
         ${open && html`<ul className="mt-2.5 pt-2.5 border-t border-slate-800 space-y-2">
             ${data.bans.map((b) => html`<li key=${'b' + b.id} className="text-xs">
-                <p className=${isActiveBan(b) ? 'font-bold text-rose-200' : 'font-bold text-slate-300'}>⛔ ${t('Market ban ({length})', { length: t(b.duration) })}${isActiveBan(b) ? ` · ${b.ends_at ? t('until {date}', { date: fmtDate(b.ends_at) }) : t('permanent')}` : b.revoked_at ? ` · ${t('lifted')}` : ` · ${t('ended')}`}</p>
+                <p className=${isActiveBan(b) ? 'font-bold text-rose-200' : 'font-bold text-slate-300'}>${banLabel(b)}${isActiveBan(b) ? ` · ${b.ends_at ? t('until {date}', { date: fmtDate(b.ends_at) }) : t('permanent')}` : b.revoked_at ? ` · ${t('lifted')}` : ` · ${t('ended')}`}</p>
                 <p className="text-slate-300">${b.reason}</p>
                 <p className="text-slate-500">${b.issued_by_name || t('an admin')} · ${fmtDate(b.created_at)}</p>
             </li>`)}
@@ -2663,9 +2670,9 @@ function ModerationPanel({ target, onChanged }) {
             </div>` : html`<p className="text-sm text-slate-300">Not banned.${bans.length ? ` ${plural(bans.length, 'earlier ban')}.` : ''}</p>`}
             <p className="text-xs text-slate-400">${plural(warnings.length, 'warning')} · ${plural(msgs.length - warnings.length, 'info message')}${msgs[0] ? ` · last ${timeAgo(msgs[0].created_at)}` : ''}</p>
             ${policy && html`<div className="text-xs">
-                <p className=${policy.step >= 2 ? 'text-rose-300 font-bold' : 'text-slate-300'}>🚦 ${policy.text}</p>
-                ${policy.step < 2 && html`<div className="flex gap-1 mt-1.5">${Array.from({ length: STRIKES }, (_, i) => html`<span key=${i}
-                    className=${`h-1.5 flex-1 rounded-full ${i < policy.count ? (policy.step ? 'bg-rose-400' : 'bg-amber-400') : 'bg-slate-700'}`}></span>`)}</div>`}
+                <p className=${policy.count >= STRIKES ? 'text-rose-300 font-bold' : 'text-slate-300'}>🚦 ${policy.text}</p>
+                <div className="flex gap-1 mt-1.5">${Array.from({ length: KICK_AT }, (_, i) => html`<span key=${i}
+                    className=${`h-1.5 flex-1 rounded-full ${i < policy.count ? (i >= STRIKES - 1 ? 'bg-rose-400' : 'bg-amber-400') : 'bg-slate-700'}`}></span>`)}</div>
             </div>`}
             <div className="flex flex-wrap gap-2">
                 <${Button} size="sm" variant="secondary" icon="megaphone" onClick=${() => setDialog('message')}>Send message<//>
@@ -2710,7 +2717,7 @@ function MessageDialog({ target, onClose, onDone }) {
         try {
             const r = await api('/api/admin/moderation', { action: 'message', accountId: target.accountId || undefined, discordId: target.discordId, kind, body: text.trim() });
             toast(`${kind === 'warning' ? 'Warning' : 'Message'} sent. ${deliveryText(r.delivery)}`, 'success');
-            if (r.autoBan) toast(`That reached the warning policy: ${target.name} got an automatic ${r.autoBan.step === 1 ? 'one-week' : 'PERMANENT'} market ban (DMed and logged).`, 'error');
+            if (r.autoBan) toast(autoText(r.autoBan, target.name), 'error');
             onDone();
         } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
     };
@@ -2769,33 +2776,33 @@ function DiscordCommandsCard() {
     </div>`;
 }
 
-// The warning policy for warnings given before it existed: who already has enough for an automatic ban.
+// The punishment system for warnings already on record: who reached a step they haven't had yet.
 // New warnings apply the policy by themselves; this is for the backlog (and a check that nobody slipped through).
 function StrikeBacklogCard({ onChanged }) {
     const [due, setDue] = useState(null);
     const [busy, setBusy] = useState('');
     const run = async (apply) => {
-        if (apply && !(await ask({ title: `Ban ${due.length} ${due.length === 1 ? 'person' : 'people'} under the warning policy?`, danger: true, confirmLabel: 'Apply the policy',
-            message: 'Each gets the automatic ban for their step (one week, or permanent after an earlier automatic ban), a DM and the Market Banned role. Every ban is logged in the moderation channel.' }))) return;
+        if (apply && !(await ask({ title: `Apply the punishment system to ${due.length} ${due.length === 1 ? 'person' : 'people'}?`, danger: true, confirmLabel: 'Apply',
+            message: 'Each gets the punishment for their warning count (3 → 3-day ban, 4 → 7-day ban, 5 or more → kick from the server) and a DM. Every one is logged in the moderation channel.' }))) return;
         setBusy(apply ? 'apply' : 'check');
         try {
             const r = await api('/api/admin/moderation', { action: 'strikes', apply });
             setDue(apply ? [] : r.due);
-            if (apply) { toast(`${r.due.filter((x) => x.done).length} automatic ban(s) given and logged.`, 'success'); onChanged?.(); }
+            if (apply) { toast(`${r.due.filter((x) => x.done).length} automatic punishment(s) given and logged.`, 'success'); onChanged?.(); }
         } catch (err) { toast(err.message, 'error'); } finally { setBusy(''); }
     };
     return html`<div className="card p-4 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
             <div className="flex-1 min-w-0">
-                <p className="font-bold text-white text-sm flex items-center gap-2"><${Icon} name="traffic-cone" className="w-4 h-4 text-amber-300" /> Warning policy</p>
-                <p className="text-xs text-slate-400 mt-0.5">${STRIKES} warnings → automatic one-week ban · ${STRIKES} more after it → automatic permanent ban. New warnings apply it straight away; check here for people whose older warnings already reach it.</p>
+                <p className="font-bold text-white text-sm flex items-center gap-2"><${Icon} name="traffic-cone" className="w-4 h-4 text-amber-300" /> Punishment system</p>
+                <p className="text-xs text-slate-400 mt-0.5">3 warnings → automatic 3-day market ban · 4 → 7-day ban · 5 → kick from the Echo server (counted on the warnings on record; bans running from before are kept). New warnings apply it straight away; check here for people whose warnings already reach a step they haven't had.</p>
             </div>
-            <${Button} size="sm" variant="secondary" icon="search" busy=${busy === 'check'} onClick=${() => run(false)}>Check older warnings<//>
+            <${Button} size="sm" variant="secondary" icon="search" busy=${busy === 'check'} onClick=${() => run(false)}>Check warnings<//>
         </div>
-        ${due && (!due.length ? html`<p className="text-sm text-emerald-300">Nobody is due an automatic ban.</p>` : html`
+        ${due && (!due.length ? html`<p className="text-sm text-emerald-300">Nobody is due an automatic punishment.</p>` : html`
             <ul className="divide-y divide-slate-800 rounded-2xl border border-slate-800 bg-slate-950/60">${due.map((d) => html`<li key=${d.discordId} className="px-3 py-2 text-sm flex items-center gap-2">
                 <span className="flex-1 min-w-0 truncate text-white font-bold">${d.name}</span>
-                <span className="text-xs text-slate-400">${plural(d.warnings, 'warning')} → ${d.step === 1 ? 'one-week ban' : 'permanent ban'}</span>
+                <span className="text-xs text-slate-400">${plural(d.warnings, 'warning')} → ${d.kick ? 'kick from the server' : `${d.days}-day ban`}</span>
             </li>`)}</ul>
             <${Button} size="sm" variant="danger" icon="ban" busy=${busy === 'apply'} onClick=${() => run(true)}>Apply the policy to ${due.length} ${due.length === 1 ? 'person' : 'people'}<//>`)}
     </div>`;
@@ -3010,11 +3017,10 @@ function PersonRecord({ discordId, seller, userId, orders, onOpenOrder }) {
                     <p className=${`text-lg font-black ${c}`}>${v}</p><p className="text-[10px] font-bold text-slate-500">${l}</p></div>`)}
             </div>
             <div className="text-xs">
-                <p className=${policy.step >= 2 ? 'text-rose-300 font-bold' : 'text-slate-300'}>🚦 ${policy.step >= 2 ? t('Warning policy: final step reached (automatic permanent ban).')
-                    : policy.step ? t('Warning policy: {n} of {max} warnings towards a permanent ban (after their automatic one-week ban).', { n: policy.count, max: STRIKES })
-                    : t('Warning policy: {n} of {max} warnings towards an automatic one-week ban.', { n: policy.count, max: STRIKES })}</p>
-                ${policy.step < 2 && html`<div className="flex gap-1 mt-1.5">${Array.from({ length: STRIKES }, (_, i) => html`<span key=${i}
-                    className=${`h-1.5 flex-1 rounded-full ${i < policy.count ? (policy.step ? 'bg-rose-400' : 'bg-amber-400') : 'bg-slate-700'}`}></span>`)}</div>`}
+                <p className=${policy.count >= STRIKES ? 'text-rose-300 font-bold' : 'text-slate-300'}>🚦 ${policy.text}</p>
+                <div className="flex gap-1 mt-1.5">${Array.from({ length: KICK_AT }, (_, i) => html`<span key=${i}
+                    className=${`h-1.5 flex-1 rounded-full ${i < policy.count ? (i >= STRIKES - 1 ? 'bg-rose-400' : 'bg-amber-400') : 'bg-slate-700'}`}></span>`)}</div>
+                <p className="text-[10px] text-slate-500 mt-1">${t('3 = 3-day ban · 4 = 7-day ban · 5 = kick')}</p>
             </div>
         </div>
 
@@ -3046,7 +3052,7 @@ function PersonRecord({ discordId, seller, userId, orders, onOpenOrder }) {
             ${!record.length ? html`<p className="text-sm text-slate-400">${t('No warnings, bans or messages on record.')}</p>`
             : html`<ul className="space-y-3">${record.map(({ kind, x }) => html`<li key=${kind + x.id} className=${`text-xs border-l-2 pl-3 ${kind === 'ban' ? 'border-rose-500/60' : kind === 'warning' ? 'border-amber-400/60' : kind === 'proposal' ? 'border-amber-400/30 border-dashed' : 'border-slate-700'}`}>
                 ${kind === 'ban' ? html`
-                    <p className=${isActiveBan(x) ? 'font-bold text-rose-200' : 'font-bold text-slate-300'}>⛔ ${t('Market ban ({length})', { length: t(x.duration) })}${isActiveBan(x) ? ` · ${x.ends_at ? t('until {date}', { date: fmtDate(x.ends_at) }) : t('permanent')}` : x.revoked_at ? ` · ${t('lifted')}` : ` · ${t('ended')}`}</p>
+                    <p className=${isActiveBan(x) ? 'font-bold text-rose-200' : 'font-bold text-slate-300'}>${banLabel(x)}${isActiveBan(x) ? ` · ${x.ends_at ? t('until {date}', { date: fmtDate(x.ends_at) }) : t('permanent')}` : x.revoked_at ? ` · ${t('lifted')}` : ` · ${t('ended')}`}</p>
                     <p className="text-slate-300">${x.reason}</p>
                     <p className="text-slate-500">${x.issued_by_name || t('an admin')} · ${fmtDate(x.created_at)}${x.revoked_at && x.revoked_by_name ? ` · ${t('lifted by {name}', { name: x.revoked_by_name })}` : ''}</p>`
                 : kind === 'proposal' ? html`
@@ -3116,7 +3122,7 @@ function ProposeWarningDialog({ target, onClose, onDone }) {
         } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
     };
     return html`<${Modal} open=${true} onClose=${onClose} size="sm" title=${t('Propose a warning: {name}', { name: target.name })}
-        subtitle=${t('An admin approves or rejects it. Approved, it is sent as a formal market warning and counts towards the warning policy (3 warnings: automatic ban).')}
+        subtitle=${t('An admin approves or rejects it. Approved, it is sent as a formal market warning and counts towards the punishment system (3 warnings: 3-day ban, 4: 7-day ban, 5: kick).')}
         footer=${html`<${Button} variant="ghost" onClick=${onClose}>${t('Cancel')}<//>
             <${Button} variant="danger" icon="message-square-warning" busy=${busy} disabled=${!text.trim()} onClick=${save}>${t('Propose warning')}<//>`}>
         <label className="block"><span className="field-label">${t('The warning (they will read this)')}</span>
@@ -3143,7 +3149,7 @@ function ProposalItem({ p, staff, userId, showTarget = false, onChanged }) {
         try {
             const r = await api('/api/admin/moderation', { action: 'decide', proposalId: p.id, decision, body: decision === 'approve' ? text.trim() : undefined, note: note || undefined });
             toast(decision === 'approve' ? `Warning sent. ${deliveryText(r.delivery)}` : 'Proposal rejected. The seller was told.', 'success');
-            if (r.autoBan) toast(`That reached the warning policy: ${p.target_name || 'they'} got an automatic ${r.autoBan.step === 1 ? 'one-week' : 'PERMANENT'} market ban (DMed and logged).`, 'error');
+            if (r.autoBan) toast(autoText(r.autoBan, p.target_name || 'they'), 'error');
             onChanged?.();
         } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
     };
@@ -3691,7 +3697,7 @@ function OrderDetail({ order, flag, userId, seller, airlines, actions, onClose, 
                 <p className="label text-slate-500 mb-2">${t('Missing planes')} (${reports.length})</p>
                 <div className="space-y-2">${[...reports].reverse().map((r) => html`<${MissingReport} key=${r.id} report=${r} order=${order}
                     culprits=${culpritsByReport[r.id] || []} onCulprits=${onCulprits}
-                    canClose=${seller.is_staff || deliveryShares(order).some((sh) => sh.sellerId === userId)} onDone=${onReport} />`)}</div>
+                    canClose=${seller.is_admin || deliveryShares(order).some((sh) => sh.sellerId === userId)} onDone=${onReport} />`)}</div>
             </div>`}
             <div>
                 <p className="label text-slate-500 mb-2">${t('Messages with the buyer')}${messages.length ? ` (${messages.length})` : ''}</p>
@@ -3769,18 +3775,20 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
             toast(t('Investigation closed: culprit not identified.'), 'success');
         } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
     };
-    // Clear a confirmed theft once the warned culprit(s) re-listed the planes (checked in-game).
+    // Close a confirmed theft once the planes are listed for the buyer again (checked in-game): re-listed by the
+    // thief, or by a seller when the thief never did (also when nobody was identified). Warnings stay on record.
     const [clearing, setClearing] = useState(false);
     const [clearNote, setClearNote] = useState('');
     const [verified, setVerified] = useState(false);
+    const [relistBy, setRelistBy] = useState(null);
     const clear = async () => {
         setBusy(true);
         try {
-            const r = await api(`/api/orders/${order.id}`, { action: 'missing-clear', reportId: report.id, note: clearNote.trim(), verified });
-            onDone?.(r.report);
+            const by = relistBy || (named.length ? 'thief' : 'seller');
+            const r = await api(`/api/orders/${order.id}`, { action: 'missing-clear', reportId: report.id, note: clearNote.trim(), verified, by });
+            onDone?.(r.report); after();
             setClearing(false);
-            toast(r.culpritTold ? t('Theft cleared. The buyer was told to buy the re-listed planes, and the culprits were told the case is closed.')
-                : t('Theft cleared. The buyer was told to buy the re-listed planes.'), 'success');
+            toast(t('Theft report closed. The buyer was told to buy the re-listed planes.'), 'success');
         } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
     };
     // Red: not dealt with yet (or the thief is still unknown). Yellow: thief identified and warned, planes not
@@ -3791,21 +3799,23 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
         : report.status === 'CONFIRMED' && named.length ? [YELLOW, 'user-x', t('Thief identified · planes not re-listed yet')]
         : report.status === 'CONFIRMED' && report.investigating ? [RED, 'shield-x', t('Theft confirmed · thief not identified yet')]
         : report.status === 'CONFIRMED' ? [GREY, 'shield-x', t('Theft confirmed · thief could not be identified')]
-        : report.status === 'CLEARED' ? [GREEN, 'shield-check', t('Planes re-listed by the thief')]
+        : report.status === 'CLEARED' ? [GREEN, 'shield-check', report.relisted_by === 'seller' ? t('Closed · planes re-listed by a seller') : t('Planes re-listed by the thief')]
         : [GREY, 'circle-check', t('Not a theft')];
-    // Green: take the warnings off the thieves' record (sellers on the order and admins).
-    const clearRecord = async () => {
-        const ok = await ask({ title: t("Clear it from the thief's record?"), confirmLabel: t('Clear from record'),
-            message: named.length > 1 ? t("The theft warnings for this order will be removed from the culprits' records. They are told by DM, and it is logged. The report itself stays.")
-                : t("The theft warning for this order will be removed from the culprit's record. They are told by DM, and it is logged. The report itself stays.") });
+    // A thief who re-listed within 24 hours (counted outside the app, so the button is always there): take their
+    // theft warning off their record. One culprit at a time; older reports: all at once.
+    const perCulprit = culprits.length > 0 && 'warning_cleared_at' in culprits[0];
+    const clearRecord = async (c) => {
+        const ok = await ask({ title: t("Clear {name}'s warning?", { name: c?.name || t('the thief') }), confirmLabel: t('Clear warning'),
+            message: t('Only if they re-listed the planes within 24 hours of the warning. It is removed from their disciplinary record; they are told by DM, and it is logged. The report itself stays.') });
         if (!ok) return;
         setBusy(true);
         try {
-            const r = await api(`/api/orders/${order.id}`, { action: 'missing-record-clear', reportId: report.id });
+            const r = await api(`/api/orders/${order.id}`, { action: 'missing-record-clear', reportId: report.id, ...(perCulprit && c ? { discordId: c.discord_id } : {}) });
             onDone?.(r.report); after();
-            toast(t('Removed from the record ({count}).', { count: plural(r.removed, 'warning') }), 'success');
+            toast(t('Warning removed from the record.'), 'success');
         } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
     };
+    const [reminder, setReminder] = useState(null);   // the culprit whose market-chat reminder is open
     const theft = ['CONFIRMED', 'CLEARED'].includes(report.status);
     const confirmIdsOk = !known || idsValid(ids);
     return html`<div className=${`p-3 rounded-2xl border space-y-2 ${head[0]}`}>
@@ -3815,28 +3825,37 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
         <p className="text-sm text-slate-100">${report.buyer_name || t('Buyer')}: “${report.details}”</p>
         ${report.status !== 'OPEN' && html`<p className="text-xs text-slate-300">${report.resolved_by_name}: “${report.resolution_note}”</p>`}
         ${theft && html`<div className="rounded-xl border border-slate-800 bg-slate-900/60 p-2.5 space-y-1.5">
-            <p className="label text-slate-500">${!named.length ? t('Culprit') : report.record_cleared_at ? t('Culprits ({n}) · warning removed from record', { n: named.length }) : t('Culprits ({n}) · warned', { n: named.length })}</p>
-            ${named.length ? html`<ul className="space-y-1">${named.map((c) => html`<li key=${c.id} className="text-xs text-slate-200 flex flex-wrap items-center gap-x-2">
-                    <${Icon} name="user-x" className="w-3.5 h-3.5 text-rose-300" /><button type="button" onClick=${() => openLookup(c.discord_id)} title=${t('Full record')}
-                        className="font-bold underline decoration-dotted decoration-slate-500 underline-offset-4 hover:text-sky-300">${c.name || t('Discord user')}</button>
-                    <span className="font-mono text-slate-400">${c.discord_id}</span>
-                    ${c.added_by_name && html`<span className="text-slate-500">· ${t('by {name}', { name: c.added_by_name })}${c.created_at ? `, ${timeAgo(c.created_at)}` : ''}</span>`}
-                </li>`)}</ul>`
+            <p className="label text-slate-500">${!named.length ? t('Culprit') : t('Culprits ({n})', { n: named.length })}</p>
+            ${named.length ? html`<ul className="space-y-2">${named.map((c) => {
+                const cleared = perCulprit ? c.warning_cleared_at : report.record_cleared_at;
+                return html`<li key=${c.id} className="text-xs text-slate-200 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <${Icon} name="user-x" className="w-3.5 h-3.5 text-rose-300" /><button type="button" onClick=${() => openLookup(c.discord_id)} title=${t('Full record')}
+                            className="font-bold underline decoration-dotted decoration-slate-500 underline-offset-4 hover:text-sky-300">${c.name || t('Discord user')}</button>
+                        <span className="font-mono text-slate-400">${c.discord_id}</span>
+                        ${c.added_by_name && html`<span className="text-slate-500">· ${t('warned by {name}', { name: c.added_by_name })}${c.created_at ? `, ${timeAgo(c.created_at)}` : ''}</span>`}
+                        ${cleared ? html`<span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/15 text-emerald-200 border border-emerald-500/30">
+                                ${t('Warning removed')}${perCulprit && c.warning_cleared_by_name ? ` · ${c.warning_cleared_by_name}` : ''}</span>`
+                            : html`<span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-400/15 text-amber-200 border border-amber-400/30">${t('Warning on record')}</span>`}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 pl-5">
+                        <${Button} size="sm" variant="ghost" icon="message-square-text" onClick=${() => setReminder(reminder === c.discord_id ? null : c.discord_id)}>${t('market-chat reminder')}<//>
+                        ${!cleared && canClose && html`<${Button} size="sm" variant="secondary" icon="eraser" busy=${busy} onClick=${() => clearRecord(c)}>${t('Clear warning')}<//>`}
+                    </div>
+                    ${reminder === c.discord_id && html`<${MarketChatReminder} culprit=${c} order=${order} />`}
+                </li>`;
+            })}</ul>`
             : html`<p className="text-xs text-slate-400">${report.investigating ? t('🔍 Not identified yet. Found out who it was? Warn them below.') : t('Not identified (investigation closed).')}</p>`}
         </div>`}
-        ${report.status === 'CONFIRMED' && named.length > 0 && html`<p className="text-xs text-amber-100/90 flex items-center gap-1.5"><${Icon} name="triangle-alert" className="w-3.5 h-3.5" />${t("The warning stays on the thief's record until the planes are re-listed for the buyer.")}</p>`}
+        ${report.status === 'CONFIRMED' && named.length > 0 && html`<p className="text-xs text-amber-100/90 flex items-start gap-1.5"><${Icon} name="triangle-alert" className="w-3.5 h-3.5 mt-0.5 shrink-0" />${t('Remind them in market-chat. Re-listed within 24 hours: clear their warning. Later: the warning stays.')}</p>`}
         ${report.status === 'CLEARED' && html`<p className="text-xs text-emerald-200/90">${report.cleared_by_name}: “${report.cleared_note}” · ${timeAgo(report.cleared_at)}</p>`}
-        ${report.status === 'CLEARED' && report.record_cleared_at && html`<p className="text-xs text-emerald-200/90 flex items-center gap-1.5"><${Icon} name="eraser" className="w-3.5 h-3.5" />${t("Removed from the thief's record by {name}", { name: report.record_cleared_by_name || t('a seller') })} · ${timeAgo(report.record_cleared_at)}</p>`}
-        ${report.status === 'CLEARED' && !report.record_cleared_at && named.length > 0 && canClose && !warning && html`<div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-emerald-500/20">
-            <p className="text-xs text-emerald-100/80">${t('The thief re-listed the planes. Their warning is still on record.')}</p>
-            <${Button} size="sm" variant="secondary" icon="eraser" busy=${busy} onClick=${clearRecord}>${t("Clear from the thief's record")}<//>
-        </div>`}
+        ${!perCulprit && report.record_cleared_at && html`<p className="text-xs text-emerald-200/90 flex items-center gap-1.5"><${Icon} name="eraser" className="w-3.5 h-3.5" />${t("Removed from the thief's record by {name}", { name: report.record_cleared_by_name || t('a seller') })} · ${timeAgo(report.record_cleared_at)}</p>`}
 
         ${theft && !warning && !clearing && html`<div className="flex flex-wrap items-center gap-2 pt-1">
             <${Button} size="sm" variant="danger" icon="user-x" onClick=${() => setWarning(true)}>
                 ${report.investigating ? t('Identify & warn culprits') : named.length ? t('Warn another culprit') : t('Warn a culprit')}<//>
             ${report.investigating && html`<${Button} size="sm" variant="ghost" busy=${busy} onClick=${giveUp}>${t("Can't identify: close investigation")}<//>`}
-            ${report.status === 'CONFIRMED' && named.length > 0 && canClose && html`<${Button} size="sm" variant="secondary" icon="shield-check" className="ml-auto" onClick=${() => setClearing(true)}>${t('Clear theft')}<//>`}
+            ${report.status === 'CONFIRMED' && canClose && html`<${Button} size="sm" variant="secondary" icon="shield-check" className="ml-auto" onClick=${() => setClearing(true)}>${t('Close theft report')}<//>`}
         </div>`}
         ${theft && warning && html`<div className="pt-2 border-t border-slate-800 space-y-2">
             <p className="text-xs text-slate-300">${t('Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record).')}</p>
@@ -3851,20 +3870,27 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
                     ${t('Warn {count}', { count: plural(cleanIds(warnIds).length || 1, 'culprit') })}<//>
             </div>
         </div>`}
-        ${report.status === 'CONFIRMED' && named.length > 0 && canClose && clearing && html`<div className="pt-2 border-t border-slate-800 space-y-2">
+        ${report.status === 'CONFIRMED' && canClose && clearing && html`<div className="pt-2 border-t border-slate-800 space-y-2">
+            <p className="text-xs font-bold text-slate-300">${t('Who re-listed the planes for the buyer?')}</p>
+            <div className="grid grid-cols-2 gap-1.5">${[['thief', t('The thief')], ['seller', t('A seller (the thief never did)')]].map(([k, label]) => {
+                const on = (relistBy || (named.length ? 'thief' : 'seller')) === k;
+                const off = k === 'thief' && !named.length;
+                return html`<button key=${k} type="button" disabled=${off} onClick=${() => setRelistBy(k)}
+                    className=${`py-2 px-2 rounded-xl border text-xs font-bold disabled:opacity-40 ${on ? 'bg-white text-slate-950 border-white' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}>${label}</button>`;
+            })}</div>
             <textarea value=${clearNote} maxLength="1000" rows="2" onChange=${(e) => setClearNote(e.target.value)} className="input"
                 placeholder=${t('What was re-listed and where, e.g. 2× A320neo listed again at WIII')}></textarea>
             <label className="flex items-start gap-2 text-xs text-slate-200 cursor-pointer">
                 <input type="checkbox" checked=${verified} onChange=${(e) => setVerified(e.target.checked)} className="mt-0.5 accent-emerald-400" />
                 <span>${t('I checked in-game: the planes are listed for the buyer again.')}</span>
             </label>
-            <p className="text-[11px] text-slate-500">${t('Logged in the moderation channel. The buyer is told to buy them; the culprits are told the case is closed (the warnings stay on their record).')}</p>
+            <p className="text-[11px] text-slate-500">${t('Logged in the moderation channel. The buyer is told to buy them; the culprits are told the case is closed. Warnings stay on record unless you clear them (re-listed by the thief within 24 hours).')}</p>
             <div className="flex justify-end gap-2">
                 <${Button} size="sm" variant="ghost" onClick=${() => setClearing(false)}>${t('Cancel')}<//>
-                <${Button} size="sm" icon="shield-check" busy=${busy} disabled=${!verified || !clearNote.trim()} onClick=${clear}>${t('Clear theft')}<//>
+                <${Button} size="sm" icon="shield-check" busy=${busy} disabled=${!verified || !clearNote.trim()} onClick=${clear}>${t('Close theft report')}<//>
             </div>
         </div>`}
-        ${report.status === 'OPEN' && !canClose && html`<p className="text-xs text-slate-400">${t('The sellers on this order and the admins check this one.')}</p>`}
+        ${report.status === 'OPEN' && !canClose && html`<p className="text-xs text-slate-400">${t('The sellers on this order, Lead Ambassadors and Market Admins check this one.')}</p>`}
         ${report.status === 'OPEN' && canClose && html`<div className="pt-2 border-t border-slate-800 space-y-2">
             <p className="text-xs text-slate-300">${t('Check in-game who bought the planes you listed for this buyer, then:')}</p>
             <div className="grid grid-cols-2 gap-1.5">${[['confirmed', t('Theft confirmed')], ['not_theft', t('Not a theft')]].map(([k, label]) => html`<button key=${k} type="button" onClick=${() => setOutcome(k)}
@@ -3885,6 +3911,55 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
                     : known && cleanIds(ids).length ? t('Log theft & warn {count}', { count: plural(cleanIds(ids).length, 'culprit') }) : t('Log theft')}<//></div>
         </div>`}
     </div>`;
+}
+
+// Sellers' guidelines, step 3: the reminder posted in market-chat (copied, then pasted on Discord by the seller).
+// The amount and aircraft type are what this culprit bought; the text stays in English, like the channel.
+const PUNISHMENTS_CHANNEL = '1485897134195609630';
+function MarketChatReminder({ culprit, order }) {
+    const models = [...new Set((order.items || []).map((i) => i.model).filter(Boolean))];
+    const [amount, setAmount] = useState('');
+    const [type, setType] = useState(models.length === 1 ? models[0] : '');
+    const buyer = /^\d+$/.test(order.buyer_discord_id || '') ? `<@${order.buyer_discord_id}>` : (order.buyer_name || 'the buyer');
+    const text = `Hello <@${culprit.discord_id}> You've been warned for buying ${amount.trim() || '(Amount)'} ${type.trim() || '(Aircraft type)'} from the market, which were ordered planes of ${buyer}. Please relist the planes under 24 hours to have your warning revoked. Please check <#${PUNISHMENTS_CHANNEL}> to see our punishments for alliance market rule violations.`;
+    const copy = () => { navigator.clipboard?.writeText(text); toast(t('Reminder copied. Paste it in market-chat.')); };
+    return html`<div className="ml-5 p-2.5 rounded-xl border border-sky-400/30 bg-sky-400/[0.05] space-y-2">
+        <div className="grid grid-cols-[5rem_1fr] gap-1.5">
+            <input value=${amount} onChange=${(e) => setAmount(e.target.value.slice(0, 12))} inputMode="numeric" className="input !py-1.5 text-xs" placeholder=${t('Amount')} aria-label=${t('Amount')} />
+            <input value=${type} onChange=${(e) => setType(e.target.value.slice(0, 60))} list=${'models-' + order.id} className="input !py-1.5 text-xs" placeholder=${t('Aircraft type')} aria-label=${t('Aircraft type')} />
+            <datalist id=${'models-' + order.id}>${models.map((m) => html`<option key=${m} value=${m} />`)}</datalist>
+        </div>
+        <p className="text-xs text-slate-300 break-words whitespace-pre-line font-mono">${text}</p>
+        <div className="flex justify-end"><${Button} size="sm" icon="copy" disabled=${!amount.trim() || !type.trim()} onClick=${copy}>${t('Copy reminder')}<//></div>
+    </div>`;
+}
+
+// Sellers' guidelines for thefts (leaders, 27 November 2026), at the top of Safety → Theft reports. Foldable.
+const LS_GUIDELINES_FOLDED = 'echo_theft_guidelines_folded_v1';
+function TheftGuidelines() {
+    const [folded, setFolded] = useState(() => Boolean(store.get(LS_GUIDELINES_FOLDED, false)));
+    const toggle = () => { store.set(LS_GUIDELINES_FOLDED, !folded); setFolded(!folded); };
+    const steps = [
+        t('Identify the thief: check in-game who bought the planes.'),
+        t('Warn them on the website: Theft confirmed → add their Discord ID. They get an automatic warning.'),
+        t('Post a reminder in market-chat: press market-chat reminder next to their name, then paste it.'),
+        t('Re-listed within 24 hours: press Clear warning next to their name.'),
+        t('Re-listed after 24 hours: the warning stays on their record. (The 24 hours are counted outside the app, so Clear warning is always there.)'),
+        t('Never re-listed: the warning stays, a seller re-lists the planes, then closes the report.')
+    ];
+    return html`<section className="rounded-2xl border border-sky-400/30 bg-sky-400/[0.05]">
+        <button type="button" onClick=${toggle} aria-expanded=${!folded} className="w-full flex items-center gap-2 px-4 py-3 text-left">
+            <${Icon} name="list-checks" className="w-4 h-4 text-sky-300 shrink-0" />
+            <span className="flex-1 min-w-0 font-bold text-white">${t("Sellers' guidelines for thefts")}</span>
+            <${Icon} name=${folded ? 'chevron-down' : 'chevron-up'} className="w-4 h-4 text-slate-400 shrink-0" />
+        </button>
+        ${!folded && html`<div className="px-4 pb-4 -mt-1 space-y-3">
+            <ol className="space-y-1.5">${steps.map((s, i) => html`<li key=${i} className="flex gap-2.5 text-sm text-slate-200">
+                <span className="w-5 h-5 shrink-0 rounded-full bg-sky-400/15 text-sky-200 text-[11px] font-black flex items-center justify-center">${i + 1}</span><span>${s}</span></li>`)}</ol>
+            <p className="text-xs text-slate-400">${t('Punishments: 3 warnings = 3-day market ban · 4 = 7-day market ban · 5 = kick from the Echo server.')}
+                ${' '}${t('Theft reports are closed by the sellers on the order, Lead Ambassadors and Market Admins, with or without a warning on the thief\'s record.')}</p>
+        </div>`}
+    </section>`;
 }
 
 // Who is this Discord ID? /api/lookup (Echo Market accounts first, then Discord). Cached for the visit.
@@ -3960,6 +4035,7 @@ function TheftsView({ reports, orders, culpritsByReport, seller, userId, onOpenO
             <h2 className="text-lg font-extrabold text-white flex items-center gap-2"><${Icon} name="shield-alert" className="w-5 h-5 text-rose-300" />${t('Theft reports')}</h2>
             <p className="text-sm text-slate-400">${tj("Know who took a buyer's planes? Open the theft below and press {warn}: each culprit gets an automatic warning (Discord DM, moderation log, disciplinary record). Any seller can do this.", { warn: html`<b className="text-slate-200">${t('Warn')}</b>` })}</p>
         </div>
+        <${TheftGuidelines} />
         <div className="flex p-1 rounded-full bg-slate-900 border border-slate-800 w-fit max-w-full overflow-x-auto no-scrollbar">
             ${Object.entries(FILTERS).map(([k, [label, items]]) => html`<button key=${k} onClick=${() => setFilter(k)} aria-pressed=${filter === k}
                 className=${`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold ${filter === k ? 'bg-white text-slate-950' : 'text-slate-400 hover:text-white'}`}>${label} <span className="opacity-60">${items.length}</span></button>`)}
@@ -3975,7 +4051,7 @@ function TheftsView({ reports, orders, culpritsByReport, seller, userId, onOpenO
                     <span className="ml-auto text-xs font-bold text-sky-300 flex items-center gap-1">${t('Open order')}<${Icon} name="chevron-right" className="w-3.5 h-3.5" /></span>
                 </button>
                 <${MissingReport} report=${r} order=${o} culprits=${culpritsByReport[r.id] || []} onCulprits=${onCulprits} onDone=${onReport}
-                    canClose=${seller.is_staff || deliveryShares(o).some((sh) => sh.sellerId === userId)} />
+                    canClose=${seller.is_admin || deliveryShares(o).some((sh) => sh.sellerId === userId)} />
             </div>`;
         })}${bar}</div>`}
     </section>`;

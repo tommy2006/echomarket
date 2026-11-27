@@ -1,6 +1,6 @@
 // Built by scripts/build-i18n.mjs from i18n/ko.json: edit that file, then run "npm run sync".
 export default {
- "<b>Consequences:</b> a confirmed theft gives a warning, and repeat cases lead to market bans, fully at the admins' discretion. Every incident is recorded on your disciplinary record. You must follow the seller team's follow-up instruction (it could be a re-list).": "<b>결과:</b> 확인된 도난은 경고를 받고, 반복되면 마켓 이용 정지로 이어지며, 이는 전적으로 관리자의 재량이에요. 모든 사건은 징계 기록에 남아요. 판매자 팀의 후속 지시(재등록일 수 있음)를 반드시 따라야 해요.",
+ "<b>Consequences:</b> a confirmed theft gives a warning on your disciplinary record; re-list the planes within 24 hours to have it removed. Punishment system: <b>3 warnings</b> = 3-day market ban, <b>4</b> = 7-day market ban, <b>5</b> = kick from the Echo server.": "<b>결과:</b> 도난이 확인되면 징계 기록에 경고가 남아요. 24시간 안에 비행기를 다시 등록하면 삭제돼요. 처벌 제도: <b>경고 3회</b> = 마켓 3일 정지, <b>4회</b> = 마켓 7일 정지, <b>5회</b> = Echo 서버 추방.",
  "A cheap A350 is listed by an airline that isn't your seller and isn't in #ffa-listings. What is the first thing you should do?": "내 판매자도 아니고 #ffa-listings에도 없는 항공사가 저렴한 A350을 등록했어요. 가장 먼저 무엇을 해야 할까요?",
  "A cheap listing that isn't yours": "내 것이 아닌 저렴한 매물",
  "A discounted A350 from an airline that isn't your seller, and not in #ffa-listings, belongs to another buyer, however tempting.": "내 판매자가 아닌 항공사의, #ffa-listings에도 없는 할인된 A350은 아무리 끌려도 다른 구매자의 것이에요.",
@@ -64,7 +64,7 @@ export default {
  "TWY A · HOW DELIVERY WORKS": "유도로 A · 납품 방식",
  "Takeoff": "이륙",
  "Tell #market-chat or an admin and follow the seller team's instruction (e.g. re-list at the same price)": "#market-chat이나 관리자에게 알리고 판매자 팀의 지시를 따른다 (예: 같은 가격으로 재등록)",
- "Tell <b>#market-chat</b> or an admin right away, and follow the seller team's instruction (for example: re-list the same planes at the same price for the real buyer). Owning up quickly counts in your favour.": "바로 <b>#market-chat</b>이나 관리자에게 알리고 판매자 팀의 지시를 따르세요 (예: 같은 항공기를 같은 가격으로 원래 구매자를 위해 재등록). 빨리 인정할수록 유리해요.",
+ "Tell <b>#market-chat</b> or an admin right away, and re-list the same planes at the same price for the real buyer. Re-listed <b>within 24 hours</b>, the warning is removed from your record.": "바로 <b>#market-chat</b>이나 관리자에게 알리고, 같은 비행기를 같은 가격으로 진짜 구매자를 위해 다시 등록하세요. <b>24시간 안에</b> 다시 등록하면 경고가 기록에서 삭제돼요.",
  "The aircraft market of Echo Alliances: sellers in the alliance sell you brand-new aircraft below the in-game list price.": "Echo Alliances의 항공기 마켓: 얼라이언스의 판매자들이 게임 내 정가보다 싸게 새 항공기를 판매해요.",
  "The market rules": "마켓 규칙",
  "The wrong model": "잘못된 기종",

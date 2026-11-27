@@ -81,7 +81,7 @@ async function accountFor(discordId) {
 }
 
 // ------------------------------------------------------------------ /market (Market Admins)
-const LENGTH_TEXT = { week: '1 week', month: '1 month', permanent: 'permanently' };
+const LENGTH_TEXT = { days3: '3 days', week: '7 days', month: '1 month', permanent: 'permanently' };
 const delivered = (d = {}) => [d.dm === 'sent' ? 'DM sent' : d.dm && d.dm !== 'skipped' ? "DM couldn't be delivered" : null,
     d.role === true ? 'Market Banned role updated' : d.role === false ? 'role not changed' : null,
     d.logged ? 'logged' : d.logged === false ? 'not logged' : null].filter(Boolean).join(' · ');
@@ -123,7 +123,7 @@ async function market(i) {
             return later(i, async () => {
                 const target = await resolveTarget({ discordId: targetId, name: targetName });
                 const { delivery, autoBan } = await sendMarketMessage({ target, kind: sub.name === 'warn' ? 'warning' : 'info', body: o.message, by, source: 'bot' });
-                const auto = autoBan ? `\n⛔ That reached the warning policy limit: **${targetName}** got an automatic ${autoBan.step === 1 ? 'one-week' : 'PERMANENT'} market ban (logged).` : '';
+                const auto = autoBan ? `\n⛔ Punishment system (${autoBan.count} warnings): **${targetName}** ${autoBan.kick ? `is kicked from the server (${autoBan.kick})` : `got an automatic ${autoBan.days}-day market ban`} (logged).` : '';
                 return { content: `${sub.name === 'warn' ? '⚠️ Warning' : '📣 Message'} sent to **${targetName}**.\n${delivered(delivery)}${auto}` };
             });
         case 'info':

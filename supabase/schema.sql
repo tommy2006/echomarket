@@ -522,6 +522,13 @@ create index if not exists market_bans_discord_idx on public.market_bans (discor
 -- Each step happens once per person (the unique index stops two at once).
 alter table public.market_bans add column if not exists auto_step smallint check (auto_step in (1, 2));
 create unique index if not exists market_bans_auto_step_idx on public.market_bans (discord_id, auto_step) where auto_step is not null;
+-- Punishment system (27 November 2026, replaces the policy above for new warnings), counted on the warnings on
+-- record: 3 → 3-day ban (auto_step 13), 4 → 7-day ban (14), 5 and more → kick from the Discord server (15, 16, …;
+-- stored as duration 'kick', ending at once). Ban lengths admins choose: 3 days, 7 days, permanent.
+alter table public.market_bans drop constraint if exists market_bans_duration_check;
+alter table public.market_bans add constraint market_bans_duration_check check (duration in ('days3', 'week', 'month', 'permanent', 'kick'));
+alter table public.market_bans drop constraint if exists market_bans_auto_step_check;
+alter table public.market_bans add constraint market_bans_auto_step_check check (auto_step between 1 and 99);
 
 -- Messages from Market Admins to a buyer (information or a formal warning). Shown in the buyer's
 -- notifications and sent as a Discord DM.
@@ -582,6 +589,10 @@ alter table public.missing_reports add column if not exists cleared_at      time
 alter table public.missing_reports add column if not exists cleared_by      uuid references public.accounts(id) on delete set null;
 alter table public.missing_reports add column if not exists cleared_by_name text;
 alter table public.missing_reports add column if not exists cleared_note    text;
+-- Sellers' guidelines (27 November 2026): who re-listed the planes when the report was closed ('thief', or
+-- 'seller' when the thief never did), and each culprit's theft warning can be removed on its own (re-listed
+-- within 24 hours, counted outside the app).
+alter table public.missing_reports add column if not exists relisted_by text check (relisted_by in ('thief', 'seller'));
 alter table public.missing_reports drop constraint if exists missing_reports_status_check;
 alter table public.missing_reports add constraint missing_reports_status_check
     check (status in ('OPEN', 'CONFIRMED', 'NOT_THEFT', 'CLEARED'));
@@ -612,6 +623,8 @@ create table if not exists public.missing_report_culprits (
     unique (report_id, discord_id)
 );
 create index if not exists missing_report_culprits_discord_idx on public.missing_report_culprits (discord_id);
+alter table public.missing_report_culprits add column if not exists warning_cleared_at      timestamptz;
+alter table public.missing_report_culprits add column if not exists warning_cleared_by_name text;
 -- Reports from before this table had one culprit, in missing_reports.warning_id: copy them over (once).
 insert into public.missing_report_culprits (report_id, order_id, discord_id, warning_id, added_by, added_by_name, created_at)
 select r.id, r.order_id, m.discord_id, r.warning_id, r.resolved_by, r.resolved_by_name, coalesce(r.resolved_at, r.created_at)

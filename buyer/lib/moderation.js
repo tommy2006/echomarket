@@ -6,10 +6,12 @@
 // "target" is { discordId, account (or null), name }: see resolveTarget().
 import {
     admin, accountName, cleanText, md, activeBan, banText, dmDiscordUser, setMarketBannedRole, logModeration,
-    discordBot, EMBED_COLORS, BUYER_URL, HttpError
+    discordBot, EMBED_COLORS, BUYER_URL, HttpError, GUILD_IDS
 } from './server.js';
 
-export const BAN_DAYS = { week: 7, month: 30, permanent: null };
+// Ban lengths admins can choose (desk and /market ban). 'month' bans from before November 2026 still show.
+export const BAN_DAYS = { days3: 3, week: 7, permanent: null };
+const lengthWords = (days) => (days === 3 ? 'three days' : days === 7 ? 'one week' : days === 30 ? 'one month' : `${days} days`);
 
 // Finds who a moderation action is about, from a market account ID or a Discord user ID.
 export async function resolveTarget({ accountId, discordId, name } = {}) {
@@ -32,7 +34,7 @@ export async function resolveTarget({ accountId, discordId, name } = {}) {
 const via = (source) => (source === 'bot' ? ' (via Discord)' : '');
 
 export async function issueBan({ target, duration, reason, by, source = 'web' }) {
-    if (!(duration in BAN_DAYS)) throw new HttpError(400, 'Choose a ban length: a week, a month or permanent.');
+    if (!(duration in BAN_DAYS)) throw new HttpError(400, 'Choose a ban length: 3 days, 7 days or permanent.');
     const why = cleanText(reason, 500);
     if (!why) throw new HttpError(400, 'Write the reason for the ban (the person will see it).');
     const db = admin();
@@ -46,7 +48,7 @@ export async function issueBan({ target, duration, reason, by, source = 'web' })
         ends_at: endsAt, issued_by: by.accountId || null, issued_by_name: by.name, source
     }).select().single();
     if (error) throw error;
-    const length = days ? `for ${days === 7 ? 'one week' : 'one month'} (${banText(ban)})` : 'permanently';
+    const length = days ? `for ${lengthWords(days)} (${banText(ban)})` : 'permanently';
     const [dm, role, logged] = await Promise.all([
         dmDiscordUser(target.discordId, {
             title: '⛔ You have been banned from Echo Market', color: EMBED_COLORS.declined,
@@ -133,18 +135,25 @@ export async function sendMarketMessage({ target, kind, body, by, source = 'web'
     return { message: msg, delivery: { dm, logged }, autoBan };
 }
 
-// ---------------------------------------------------------------- the warning policy
-// Leaders' policy (November 2026):
-//   STRIKES market warnings (counting every warning, also ones given before this rule)   → one-week ban
-//   STRIKES more warnings given after that automatic one-week ban                         → permanent ban
-// The automatic bans are normal market bans (DM, Market Banned role, moderation log) marked with auto_step,
-// so each step happens only once per person. Buyers never see the number: their Account Standing page shows
-// a level (standingLevel) instead.
-export const STRIKES = 3;
+// ---------------------------------------------------------------- the punishment system
+// Echo's punishment system (server moderators and the market, 27 November 2026), counted on the warnings a
+// person has on record right now (a theft warning removed after a re-list no longer counts):
+//   3 warnings → automatic 3-day market ban
+//   4 warnings → automatic 7-day market ban
+//   5 warnings → kicked from the Echo Discord server (and again with every further warning)
+// Each step happens once per warning count (market_bans.auto_step = 10 + the count; a kick is stored as a
+// market_bans row with duration 'kick' that ends at once). People serving a ban from before keep it: a running
+// ban is never shortened, and nobody with a permanent ban is touched. The old policy (auto_step 1 = one-week
+// ban at 3 warnings, 2 = permanent) counts as having had the 3-warning step. Buyers never see the number:
+// their Account Standing page shows a level (standingLevel) instead.
+export const STRIKES = 3;                 // the first automatic ban
+export const PUNISHMENTS = { 3: 3, 4: 7 };   // warnings → ban days
+export const KICK_AT = 5;
 export const AUTO_BY = 'Echo Market (automatic)';
+const AUTO_BASE = 10;
+export const POLICY_TEXT = '3 warnings → 3-day market ban · 4 → 7-day market ban · 5 → kick from the Echo server';
 
-// Every warning and ban of one person (oldest first), the policy step reached (0, 1 = had the one-week
-// ban, 2 = permanent), and the warnings that count towards the next step.
+// Every warning and ban of one person (oldest first), the warning count, and which automatic steps they had.
 export async function strikeRecord(discordId) {
     const db = admin();
     const [w, b] = await Promise.all([
@@ -155,79 +164,113 @@ export async function strikeRecord(discordId) {
     if (b.error) throw b.error;
     const warnings = w.data || [];
     const bans = b.data || [];
-    const autos = bans.filter((x) => x.auto_step);
-    const last = autos[autos.length - 1] || null;
-    const step = last ? Math.max(...autos.map((x) => x.auto_step)) : 0;
-    const counted = last ? warnings.filter((x) => x.created_at > last.created_at) : warnings;
-    return { warnings, bans, step, counted };
+    const applied = new Set();
+    for (const x of bans) {
+        if (x.auto_step >= AUTO_BASE) applied.add(x.auto_step - AUTO_BASE);
+        else if (x.auto_step === 1) applied.add(3);   // the old policy's one-week ban at 3 warnings
+    }
+    const hadAuto = bans.some((x) => x.auto_step);
+    // (counted: kept for older callers = every warning on record)
+    return { warnings, bans, count: warnings.length, counted: warnings, applied, hadAuto, step: hadAuto ? 1 : 0 };
 }
 
 // 0 All good · 1 Caution · 2 Under watch · 3 At risk · 4 Banned. Deliberately not "n of 3".
-export function standingLevel({ step, counted }, banned) {
+export function standingLevel({ count, hadAuto }, banned) {
     if (banned) return 4;
-    const n = counted.length;
-    if (n >= STRIKES - 1) return 3;
-    if (step > 0) return 2;          // back after an automatic ban: watched more closely
-    return n > 0 ? 1 : 0;
+    if (count >= STRIKES - 1) return 3;   // the next warning brings a ban or a kick
+    if (hadAuto) return 2;                 // back after an automatic punishment: watched more closely
+    return count > 0 ? 1 : 0;
 }
 
-// Issues the next automatic ban if the person has reached it. Returns { ban, step, delivery } or null.
+// What the punishment system does at this warning count: { kick } or { days }, or null below 3.
+export function punishmentFor(count) {
+    if (count >= KICK_AT) return { kick: true };
+    if (PUNISHMENTS[count]) return { days: PUNISHMENTS[count] };
+    return null;
+}
+
+// Kicks someone from the Echo Discord server. Needs "Kick Members" and a role above theirs. Never throws.
+async function kickMember(discordId, reason) {
+    if (!GUILD_IDS.length) return 'off';
+    try {
+        const r = await discordBot(`/guilds/${GUILD_IDS[0]}/members/${discordId}`, 'DELETE', undefined, { reason });
+        if (r.ok) { await admin().from('accounts').update({ in_guild: false }).eq('discord_id', discordId); return 'kicked'; }
+        if (r.status === 404) return 'not-in-server';
+        console.error('kick failed:', r.status, JSON.stringify(r.json).slice(0, 200));
+        return 'failed';
+    } catch (err) {
+        console.error('kick failed:', err.message);
+        return 'failed';
+    }
+}
+
+// Applies the punishment for the person's current warning count, if they haven't had it yet.
+// Returns { ban, step, count, kick, delivery } or null.
 export async function applyStrikes(target) {
     const rec = await strikeRecord(target.discordId);
-    if (rec.step >= 2 || rec.counted.length < STRIKES) return null;
-    const step = rec.step + 1;
+    const what = punishmentFor(rec.count);
+    if (!what || rec.applied.has(rec.count)) return null;
     const db = admin();
     const current = await activeBan(target.discordId);
-    if (current && !current.ends_at) return null;   // already banned for good by an admin
-    // The one-week ban never shortens a longer ban that is already running.
-    let endsAt = step === 1 ? Date.now() + 7 * 864e5 : null;
-    if (endsAt && current?.ends_at) endsAt = Math.max(endsAt, new Date(current.ends_at).getTime());
-    const reason = step === 1
-        ? 'Automatic one-week ban after repeated market warnings.'
-        : 'Automatic permanent ban: more market warnings after an earlier ban.';
+    if (current && !current.ends_at && !what.kick) return null;   // already banned for good
+    const now = Date.now();
+    let endsAt = what.kick ? now : now + what.days * 864e5;
+    // An automatic ban never shortens a longer ban that is already running.
+    if (!what.kick && current?.ends_at) endsAt = Math.max(endsAt, new Date(current.ends_at).getTime());
+    const reason = what.kick
+        ? `Automatic kick from the Echo server: ${rec.count} market warnings.`
+        : `Automatic ${what.days}-day market ban: ${rec.count} market warnings.`;
     const { data: ban, error } = await db.from('market_bans').insert({
-        discord_id: target.discordId, account_id: target.account?.id || null, reason, duration: step === 1 ? 'week' : 'permanent',
-        ends_at: endsAt ? new Date(endsAt).toISOString() : null, issued_by: null, issued_by_name: AUTO_BY, source: 'auto', auto_step: step
+        discord_id: target.discordId, account_id: target.account?.id || null, reason,
+        duration: what.kick ? 'kick' : what.days === 3 ? 'days3' : 'week',
+        ends_at: new Date(endsAt).toISOString(), issued_by: null, issued_by_name: AUTO_BY, source: 'auto', auto_step: AUTO_BASE + Math.min(rec.count, 99 - AUTO_BASE)
     }).select().single();
     if (error) {
         if (error.code === '23505') return null;   // a warning sent at the same moment already did it
+        if (/duration|auto_step|check constraint/i.test(error.message || '')) throw new HttpError(503, 'The punishment system needs a database update: an admin must re-run supabase/schema.sql.');
         throw error;
     }
-    await db.from('market_bans').update({ revoked_at: new Date().toISOString(), revoked_by_name: `${AUTO_BY} (replaced by an automatic ban)` })
-        .eq('discord_id', target.discordId).is('revoked_at', null).neq('id', ban.id);
+    if (!what.kick) {
+        await db.from('market_bans').update({ revoked_at: new Date().toISOString(), revoked_by_name: `${AUTO_BY} (replaced by an automatic ban)` })
+            .eq('discord_id', target.discordId).is('revoked_at', null).neq('id', ban.id);
+    }
 
-    const length = step === 1 ? `for one week (${banText(ban)})` : 'permanently';
-    const [dm, role] = await Promise.all([
-        dmDiscordUser(target.discordId, {
-            title: '⛔ You have been banned from Echo Market', color: EMBED_COLORS.declined,
-            description: `Because of repeated market warnings, you can't order on Echo Market ${length}.`
-                + (step === 1 ? '\n\nFurther warnings after this ban lead to a **permanent** market ban.' : '')
-                + '\n\nYou can see your record under **Account standing** in the market menu. If you think this is a mistake, contact a Market Admin on the Echo Discord server.',
-            url: BUYER_URL || undefined
-        }),
-        setMarketBannedRole(target.discordId, true, `Automatic market ban (${step === 1 ? 'one week' : 'permanent'}): warning policy`)
-    ]);
+    const next = what.kick ? 'Every further warning leads to another kick.'
+        : rec.count === 3 ? 'Your next warning means a **7-day** market ban.' : 'Your next warning means a **kick** from the Echo Discord server.';
+    // DM first: after a kick, the bot may no longer be able to reach them.
+    const dm = await dmDiscordUser(target.discordId, {
+        title: what.kick ? '⛔ You are being kicked from the Echo server' : '⛔ You have been banned from Echo Market', color: EMBED_COLORS.declined,
+        description: (what.kick
+            ? `You now have **${rec.count} market warnings**, so under Echo's punishment system you are kicked from the Echo Discord server.`
+            : `You now have **${rec.count} market warnings**, so under Echo's punishment system you can't order on Echo Market for ${lengthWords(what.days)} (${banText(ban)}).`)
+            + `\n\n${next}\n\nPunishments: ${POLICY_TEXT}.\n\nIf you think this is a mistake, contact a Market Admin on the Echo Discord server.`,
+        url: BUYER_URL || undefined
+    });
+    const role = what.kick ? null : await setMarketBannedRole(target.discordId, true, `Automatic ${what.days}-day market ban: punishment system`);
+    const kick = what.kick ? await kickMember(target.discordId, `Echo Market: ${rec.count} market warnings (punishment system)`) : null;
     const short = (s) => md(String(s || '')).replace(/\s+/g, ' ').slice(0, 140);
-    const list = rec.counted.slice(-6).map((w, i, all) => `**${rec.counted.length - all.length + i + 1}.** ${new Date(w.created_at).toISOString().slice(0, 10)} · ${md(w.sent_by_name || 'admin')}${w.source === 'theft' ? ' (plane theft)' : ''}: ${short(w.body)}`).join('\n');
+    const list = rec.warnings.slice(-6).map((w, i, all) => `**${rec.count - all.length + i + 1}.** ${new Date(w.created_at).toISOString().slice(0, 10)} · ${md(w.sent_by_name || 'admin')}${w.source === 'theft' ? ' (plane theft)' : ''}: ${short(w.body)}`).join('\n');
+    const KICK_TEXT = { kicked: 'kicked ✅', 'not-in-server': 'not in the server (nothing to kick)', off: '⚠️ no server set (DISCORD_GUILD_ID)', failed: '⚠️ failed: kick them by hand (the bot needs "Kick Members" and a role above theirs)' };
     const logged = await logModeration({
-        title: step === 1 ? '⛔ Automatic market ban: 1 week' : '⛔ Automatic market ban: PERMANENT',
-        color: step === 1 ? EMBED_COLORS.declined : 0x7F1D1D,
-        description: step === 1
-            ? `<@${target.discordId}> reached **${rec.counted.length} market warnings**, so the warning policy banned them for one week.`
-            : `<@${target.discordId}> got **${rec.counted.length} more market warnings** after their automatic one-week ban, so the warning policy banned them permanently.`,
+        title: what.kick ? `👢 Automatic kick: ${rec.count} warnings` : `⛔ Automatic market ban: ${what.days} days`,
+        color: what.kick ? 0x7F1D1D : EMBED_COLORS.declined,
+        description: what.kick
+            ? `<@${target.discordId}> reached **${rec.count} market warnings**, so the punishment system kicks them from the server.`
+            : `<@${target.discordId}> reached **${rec.count} market warnings**, so the punishment system banned them from the market for ${what.days} days.`,
         fields: [
             { name: 'User', value: `<@${target.discordId}> (${md(target.name)})`, inline: true },
-            { name: 'Length', value: step === 1 ? `7 days, ${banText(ban)}` : 'permanent', inline: true },
-            { name: 'Market Banned role', value: role ? 'given ✅' : '⚠️ not given (check the bot role / health page)', inline: true },
-            { name: step === 1 ? 'Warnings counted' : 'Warnings since the one-week ban', value: list.slice(0, 1024) || '–' },
-            { name: 'Policy', value: `${STRIKES} warnings → 1-week ban · ${STRIKES} more after it → permanent ban. Lift it in the seller desk (Moderation) or with /market unban if it was a mistake.` }
+            what.kick ? { name: 'Kick', value: KICK_TEXT[kick] || kick, inline: true }
+                : { name: 'Length', value: `${what.days} days, ${banText(ban)}`, inline: true },
+            ...(what.kick ? [] : [{ name: 'Market Banned role', value: role ? 'given ✅' : '⚠️ not given (check the bot role / health page)', inline: true }]),
+            { name: 'Warnings on record', value: list.slice(0, 1024) || '–' },
+            { name: 'Punishment system', value: `${POLICY_TEXT}. Lift a ban in the seller desk (Safety → Moderation) or with /market unban if it was a mistake.` }
         ]
     });
-    return { ban, step, delivery: { dm, role, logged } };
+    return { ban, step: rec.count, count: rec.count, kick: what.kick ? kick : null, days: what.days || null, delivery: { dm, role, logged } };
 }
 
-// Everyone who already has enough warnings for an automatic ban they haven't had yet (for warnings given
-// before the policy existed). apply = true bans them; otherwise it's only a preview list.
+// Everyone whose warnings on record already reach a punishment they haven't had (warnings given before the
+// system existed, or while it was off). apply = true punishes them; otherwise it's only a preview list.
 export async function strikeBacklog({ apply = false } = {}) {
     const db = admin();
     const { data, error } = await db.from('market_messages').select('discord_id').eq('kind', 'warning').limit(10000);
@@ -237,11 +280,12 @@ export async function strikeBacklog({ apply = false } = {}) {
     const due = [];
     for (const id of Object.keys(counts).filter((x) => counts[x] >= STRIKES)) {
         const rec = await strikeRecord(id);
-        if (rec.step >= 2 || rec.counted.length < STRIKES) continue;
+        const what = punishmentFor(rec.count);
+        if (!what || rec.applied.has(rec.count)) continue;
         const current = await activeBan(id);
         if (current && !current.ends_at) continue;
         const target = await resolveTarget({ discordId: id });
-        const item = { discordId: id, name: target.name, warnings: rec.counted.length, step: rec.step + 1 };
+        const item = { discordId: id, name: target.name, warnings: rec.count, kick: Boolean(what.kick), days: what.days || null };
         if (apply) {
             try { item.done = Boolean(await applyStrikes(target)); } catch (err) { item.error = err.message; }
         }
@@ -255,7 +299,7 @@ export async function accountStanding(discordId, { bannedRole = false } = {}) {
     const rec = await strikeRecord(discordId);
     const now = Date.now();
     const active = (b) => !b.revoked_at && (!b.ends_at || new Date(b.ends_at).getTime() > now);
-    const ban = [...rec.bans].reverse().find(active) || null;
+    const ban = [...rec.bans].reverse().find((b) => b.duration !== 'kick' && active(b)) || null;
     return {
         level: standingLevel(rec, Boolean(ban) || bannedRole),
         ban: ban ? { reason: ban.reason, ends_at: ban.ends_at } : null,
@@ -263,7 +307,7 @@ export async function accountStanding(discordId, { bannedRole = false } = {}) {
         history: [
             ...rec.warnings.map((w) => ({ type: 'warning', at: w.created_at, text: w.body, theft: w.source === 'theft' })),
             ...rec.bans.map((b) => ({
-                type: 'ban', at: b.starts_at || b.created_at, text: b.reason, duration: b.duration, ends_at: b.ends_at,
+                type: b.duration === 'kick' ? 'kick' : 'ban', at: b.starts_at || b.created_at, text: b.reason, duration: b.duration, ends_at: b.ends_at,
                 state: active(b) ? 'active' : b.revoked_at && !/replaced/.test(b.revoked_by_name || '') ? 'lifted' : 'ended', auto: Boolean(b.auto_step)
             }))
         ].sort((a, b) => b.at.localeCompare(a.at))
@@ -291,7 +335,7 @@ export async function moderationSummary(discordId) {
 }
 
 // For staff (seller desk, /market info): where the person is on the warning policy.
-export function policyText({ step, counted }) {
-    if (step >= 2) return 'Warning policy: permanently banned (final step reached).';
-    return `Warning policy: ${counted.length} of ${STRIKES} warnings towards ${step ? 'a permanent ban' : 'a one-week ban'}${step ? ' (after their automatic one-week ban)' : ''}.`;
+export function policyText({ count }) {
+    const next = count < STRIKES ? `${STRIKES - count} more → 3-day market ban` : count === 3 ? 'next → 7-day market ban' : count === 4 ? 'next → kick from the server' : 'every further warning → another kick';
+    return `Punishment system: ${count} warning${count === 1 ? '' : 's'} on record (${next}).`;
 }

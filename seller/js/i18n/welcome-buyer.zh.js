@@ -1,6 +1,6 @@
 // Built by scripts/build-i18n.mjs from i18n/zh.json: edit that file, then run "npm run sync".
 export default {
- "<b>Consequences:</b> a confirmed theft gives a warning, and repeat cases lead to market bans, fully at the admins' discretion. Every incident is recorded on your disciplinary record. You must follow the seller team's follow-up instruction (it could be a re-list).": "<b>后果：</b>确认的盗窃会被警告，屡犯会导致市场封禁，完全由管理员决定。每次事件都会记入你的纪律记录。你必须遵守卖家团队的后续指示（可能是重新上架）。",
+ "<b>Consequences:</b> a confirmed theft gives a warning on your disciplinary record; re-list the planes within 24 hours to have it removed. Punishment system: <b>3 warnings</b> = 3-day market ban, <b>4</b> = 7-day market ban, <b>5</b> = kick from the Echo server.": "<b>后果：</b>确认的盗窃会在你的纪律记录上留下警告；在 24 小时内重新上架飞机即可清除。处罚制度：<b>3 次警告</b> = 市场封禁 3 天，<b>4 次</b> = 市场封禁 7 天，<b>5 次</b> = 踢出 Echo 服务器。",
  "A cheap A350 is listed by an airline that isn't your seller and isn't in #ffa-listings. What is the first thing you should do?": "一架便宜的 A350 由一家既不是你的卖家、也不在 #ffa-listings 里的航空公司上架。你首先应该怎么做？",
  "A cheap listing that isn't yours": "不属于你的便宜挂单",
  "A discounted A350 from an airline that isn't your seller, and not in #ffa-listings, belongs to another buyer, however tempting.": "一架打折的 A350，来自不是你卖家的航空公司，也不在 #ffa-listings 里，那它属于另一位买家，再诱人也不行。",
@@ -64,7 +64,7 @@ export default {
  "TWY A · HOW DELIVERY WORKS": "滑行道 A · 交付流程",
  "Takeoff": "起飞",
  "Tell #market-chat or an admin and follow the seller team's instruction (e.g. re-list at the same price)": "告诉 #market-chat 或管理员，并遵守卖家团队的指示（例如以相同价格重新上架）",
- "Tell <b>#market-chat</b> or an admin right away, and follow the seller team's instruction (for example: re-list the same planes at the same price for the real buyer). Owning up quickly counts in your favour.": "立即告诉 <b>#market-chat</b> 或管理员，并遵守卖家团队的指示（例如：以相同价格为真正的买家重新上架同样的飞机）。尽快承认会对你有利。",
+ "Tell <b>#market-chat</b> or an admin right away, and re-list the same planes at the same price for the real buyer. Re-listed <b>within 24 hours</b>, the warning is removed from your record.": "立即告诉 <b>#market-chat</b> 或管理员，并以相同价格为真正的买家重新上架同样的飞机。<b>24 小时内</b>重新上架，警告会从你的记录中清除。",
  "The aircraft market of Echo Alliances: sellers in the alliance sell you brand-new aircraft below the in-game list price.": "Echo Alliances 的飞机市场：联盟中的卖家以低于游戏内标价的价格卖给你全新的飞机。",
  "The market rules": "市场规则",
  "The wrong model": "买错机型",

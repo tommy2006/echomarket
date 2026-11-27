@@ -13,7 +13,7 @@ export const COMMANDS = [
             { type: SUB, name: 'ban', description: 'Ban someone from Echo Market', options: [
                 user,
                 { type: STRING, name: 'length', description: 'How long', required: true, choices: [
-                    { name: '1 week', value: 'week' }, { name: '1 month', value: 'month' }, { name: 'Permanent', value: 'permanent' }] },
+                    { name: '3 days', value: 'days3' }, { name: '7 days', value: 'week' }, { name: 'Permanent', value: 'permanent' }] },
                 { type: STRING, name: 'reason', description: 'Why (they will see it)', required: true, max_length: 500 }] },
             { type: SUB, name: 'unban', description: "Lift someone's market ban", options: [
                 user, { type: STRING, name: 'note', description: 'Note for them (optional)', required: false, max_length: 300 }] },

@@ -1,6 +1,6 @@
 // Built by scripts/build-i18n.mjs from i18n/vi.json: edit that file, then run "npm run sync".
 export default {
- "<b>Consequences:</b> a confirmed theft gives a warning, and repeat cases lead to market bans, fully at the admins' discretion. Every incident is recorded on your disciplinary record. You must follow the seller team's follow-up instruction (it could be a re-list).": "<b>Hậu quả:</b> một vụ trộm đã xác nhận sẽ bị cảnh cáo, tái phạm sẽ bị cấm khỏi chợ, hoàn toàn do admin quyết định. Mọi sự việc đều được ghi vào hồ sơ kỷ luật của bạn. Bạn phải làm theo hướng dẫn tiếp theo của đội người bán (có thể là đăng bán lại).",
+ "<b>Consequences:</b> a confirmed theft gives a warning on your disciplinary record; re-list the planes within 24 hours to have it removed. Punishment system: <b>3 warnings</b> = 3-day market ban, <b>4</b> = 7-day market ban, <b>5</b> = kick from the Echo server.": "<b>Hậu quả:</b> vụ trộm đã xác nhận sẽ để lại một cảnh cáo trong hồ sơ kỷ luật; đăng bán lại máy bay trong 24 giờ để được xóa. Hệ thống hình phạt: <b>3 cảnh cáo</b> = cấm chợ 3 ngày, <b>4</b> = cấm chợ 7 ngày, <b>5</b> = kick khỏi server Echo.",
  "A cheap A350 is listed by an airline that isn't your seller and isn't in #ffa-listings. What is the first thing you should do?": "Một chiếc A350 giá rẻ được đăng bởi một hãng bay không phải người bán của bạn và không có trong #ffa-listings. Việc đầu tiên bạn nên làm là gì?",
  "A cheap listing that isn't yours": "Một tin đăng rẻ không phải của bạn",
  "A discounted A350 from an airline that isn't your seller, and not in #ffa-listings, belongs to another buyer, however tempting.": "Một chiếc A350 giảm giá từ hãng bay không phải người bán của bạn, và không có trong #ffa-listings, là của người mua khác, dù hấp dẫn đến đâu.",
@@ -64,7 +64,7 @@ export default {
  "TWY A · HOW DELIVERY WORKS": "TWY A · CÁCH GIAO HÀNG HOẠT ĐỘNG",
  "Takeoff": "Cất cánh",
  "Tell #market-chat or an admin and follow the seller team's instruction (e.g. re-list at the same price)": "Báo cho #market-chat hoặc admin và làm theo hướng dẫn của đội người bán (ví dụ đăng lại với cùng giá)",
- "Tell <b>#market-chat</b> or an admin right away, and follow the seller team's instruction (for example: re-list the same planes at the same price for the real buyer). Owning up quickly counts in your favour.": "Báo ngay cho <b>#market-chat</b> hoặc admin, và làm theo hướng dẫn của đội người bán (ví dụ: đăng lại đúng những máy bay đó với cùng giá cho người mua thật). Nhận lỗi sớm sẽ có lợi cho bạn.",
+ "Tell <b>#market-chat</b> or an admin right away, and re-list the same planes at the same price for the real buyer. Re-listed <b>within 24 hours</b>, the warning is removed from your record.": "Báo ngay cho <b>#market-chat</b> hoặc admin, và đăng bán lại đúng những máy bay đó với cùng giá cho người mua thật. Đăng bán lại <b>trong 24 giờ</b>, cảnh cáo sẽ được xóa khỏi hồ sơ của bạn.",
  "The aircraft market of Echo Alliances: sellers in the alliance sell you brand-new aircraft below the in-game list price.": "Chợ máy bay của Echo Alliances: người bán trong liên minh bán cho bạn máy bay mới tinh, rẻ hơn giá niêm yết trong game.",
  "The market rules": "Quy định chợ",
  "The wrong model": "Sai mẫu máy bay",
