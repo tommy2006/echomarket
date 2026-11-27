@@ -830,12 +830,21 @@ export const isSeaNight = (when = new Date()) => {
     return h >= 21 || h < 6;
 };
 // If this person's last market ban has ended (not lifted early, no other ban active), removes the Market
-// Banned role. Returns true when the role was removed. Used on visits and by the daily /api/cron/bans.
+// Banned role. Returns true only when they still had the role and it was removed: Discord answers "OK" to
+// removing a role someone doesn't have, so without this check the twice-daily /api/cron/bans logged
+// "Market ban ended" again on every run for 3 days. Used on visits and by /api/cron/bans.
 export async function endLapsedBanRole(discordId) {
     if (await activeBan(discordId)) return false;
     const { data: lapsed } = await admin().from('market_bans').select('id').eq('discord_id', discordId)
         .is('revoked_at', null).lt('ends_at', new Date().toISOString()).limit(1);
     if (!lapsed?.length) return false;
+    if (BOT_TOKEN && ROLE_IDS.marketBanned && GUILD_IDS.length) {
+        const m = await discordBot(`/guilds/${GUILD_IDS[0]}/members/${discordId}`).catch(() => null);
+        if (m && (m.status === 404 || (m.ok && !(m.json.roles || []).includes(ROLE_IDS.marketBanned)))) {
+            await admin().from('accounts').update({ market_banned_role: false }).eq('discord_id', discordId).eq('market_banned_role', true);
+            return false;   // not in the server, or the role is already gone: nothing to do, nothing to log
+        }
+    }
     return setMarketBannedRole(discordId, false, 'Market ban ended');
 }
 export const banText = (ban) => ban?.ends_at ? `until ${new Date(ban.ends_at).toUTCString().replace(/:\d\d GMT/, ' UTC')}` : 'permanently';

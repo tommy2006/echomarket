@@ -6,7 +6,7 @@
 // "target" is { discordId, account (or null), name }: see resolveTarget().
 import {
     admin, accountName, cleanText, md, activeBan, banText, dmDiscordUser, setMarketBannedRole, logModeration,
-    discordBot, EMBED_COLORS, BUYER_URL, HttpError, GUILD_IDS, EN, discordDate, saveLang
+    discordBot, EMBED_COLORS, BUYER_URL, HttpError, GUILD_IDS, EN, discordDate, saveLang, isAdminSeller, sendDM, SELLER_URL
 } from './server.js';
 
 // Ban lengths admins can choose (desk and /market ban). 'month' bans from before November 2026 still show.
@@ -208,6 +208,33 @@ async function kickMember(discordId, reason) {
     }
 }
 
+// The kick step: a bot DM to every Market Admin (the admins who get the quiet-seller alerts, lib/activity.js) to
+// kick and ban the person from the Echo Discord server by hand. Returns how many admins it reached. Never throws.
+async function dmAdminsKick(target, count, kick, marketBan) {
+    try {
+        const db = admin();
+        const { data: sellers } = await db.from('sellers').select('*').eq('active', true);
+        const ids = (sellers || []).filter(isAdminSeller).map((s) => s.user_id);
+        if (!ids.length) return 0;
+        const { data: accs } = await db.from('accounts').select('*').in('id', ids);
+        const kicked = kick === 'kicked';
+        const embed = {
+            title: `👢 Kick and ban needed: ${count} market warnings`, color: 0x7F1D1D, url: SELLER_URL || undefined,
+            description: `<@${target.discordId}> (**${md(target.name)}**) reached **${count} market warnings**, the kick step of the punishment system.\n`
+                + `Discord ID: \`${target.discordId}\`\n\n`
+                + (kicked ? '✅ The bot already kicked them from the server.\n' : "⚠️ The bot couldn't kick them (it needs the \"Kick Members\" permission).\n")
+                + (marketBan ? '⛔ They are banned from the web market until an admin lifts it.\n' : '⛔ They were already permanently banned from the web market.\n')
+                + `\n**Please ${kicked ? 'ban' : 'kick or ban'} them from the Echo Discord server** (right-click the user → ${kicked ? 'Ban' : 'Kick / Ban'}), and tell the server moderators.`
+                + '\n-# Their full record: seller desk → Safety → Look up.'
+        };
+        const sent = await Promise.all((accs || []).filter((a) => a.discord_id && a.discord_id !== target.discordId).map((a) => sendDM(a, embed)));
+        return sent.filter((r) => r === 'sent').length;
+    } catch (err) {
+        console.error('kick DM to admins failed:', err.message);
+        return 0;
+    }
+}
+
 // Applies the punishment for the person's current warning count, if they haven't had it yet.
 // Returns { ban, step, count, kick, delivery } or null.
 export async function applyStrikes(target) {
@@ -265,6 +292,7 @@ export async function applyStrikes(target) {
     const role = what.kick ? (marketBan ? await setMarketBannedRole(target.discordId, true, 'Automatic market ban: punishment system (kick step)') : null)
         : await setMarketBannedRole(target.discordId, true, `Automatic ${what.days}-day market ban: punishment system`);
     const kick = what.kick ? await kickMember(target.discordId, `Echo Market: ${rec.count} market warnings (punishment system)`) : null;
+    const adminsTold = what.kick ? await dmAdminsKick(target, rec.count, kick, Boolean(marketBan)) : null;
     const short = (s) => md(String(s || '')).replace(/\s+/g, ' ').slice(0, 140);
     const list = rec.warnings.slice(-6).map((w, i, all) => `**${rec.count - all.length + i + 1}.** ${new Date(w.created_at).toISOString().slice(0, 10)} · ${md(w.sent_by_name || 'admin')}${w.source === 'theft' ? ' (plane theft)' : ''}: ${short(w.body)}`).join('\n');
     const KICK_TEXT = { kicked: 'kicked ✅', 'not-in-server': 'not in the server (nothing to kick)', off: '⚠️ no server set (DISCORD_GUILD_ID)', failed: '⚠️ failed: kick them by hand (the bot needs "Kick Members" and a role above theirs)' };
@@ -278,7 +306,8 @@ export async function applyStrikes(target) {
             { name: 'User', value: `<@${target.discordId}> (${md(target.name)})`, inline: true },
             what.kick ? { name: 'Kick', value: KICK_TEXT[kick] || kick, inline: true }
                 : { name: 'Length', value: `${what.days} days, ${banText(ban)}`, inline: true },
-            ...(what.kick ? [{ name: 'Market ban', value: marketBan ? 'until a Market Admin lifts it ✅' : 'already permanently banned', inline: true }] : []),
+            ...(what.kick ? [{ name: 'Market ban', value: marketBan ? 'until a Market Admin lifts it ✅' : 'already permanently banned', inline: true },
+                { name: 'Market Admins DMed', value: String(adminsTold), inline: true }] : []),
             ...(role !== null ? [{ name: 'Market Banned role', value: role ? 'given ✅' : '⚠️ not given (check the bot role / health page)', inline: true }] : []),
             { name: 'Warnings on record', value: list.slice(0, 1024) || '–' },
             { name: 'Punishment system', value: `${POLICY_TEXT}. Lift a ban in the seller desk (Safety → Moderation) or with /market unban if it was a mistake.` }

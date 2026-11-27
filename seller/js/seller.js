@@ -418,13 +418,6 @@ function App() {
         window.addEventListener('echo:lookup', on);
         return () => window.removeEventListener('echo:lookup', on);
     }, []);
-    // Punishment system, 5th warning: "kick or ban them" pop-up (from any theft report, wherever it is shown).
-    const [kickList, setKickList] = useState([]);
-    useEffect(() => {
-        const on = (e) => setKickList(e.detail || []);
-        window.addEventListener('echo:kick', on);
-        return () => window.removeEventListener('echo:kick', on);
-    }, []);
     const sellAs = airlines.find((a) => a.id === sellAsId) || airlines[0] || null;
     // First visit to the seller desk: the short tour (once per seller, per device).
     useEffect(() => {
@@ -894,7 +887,6 @@ function App() {
                 <p className="text-sm text-slate-200 whitespace-pre-line break-words leading-relaxed">${next.body}</p>
             <//>`;
         })()}
-        ${kickList.length > 0 && html`<${KickAlert} list=${kickList} onClose=${() => setKickList([])} />`}
         ${topAlert && !vacationNews && !tourOpen && html`<${TopVacationModal} alert=${topAlert} onClose=${closeTopAlert}
             onQueue=${() => { closeTopAlert(); closeDetail(); setTab('open'); window.scrollTo(0, 0); }} />`}
         ${tourOpen && html`<${GuidedTour} steps=${SELLER_TOUR} label=${t('Seller desk tour')} name=${account?.display_name || account?.discord_username || ''}
@@ -3753,8 +3745,6 @@ function OrderDetail({ order, flag, userId, seller, airlines, actions, onClose, 
 // bought the planes, then close it. Theft confirmed → posted to the moderation log; with the culprit's Discord ID
 // they also get an automatic market warning. The buyer is told the outcome either way.
 function MissingReport({ report, order, culprits = [], canClose, onDone, onCulprits }) {
-    // Culprits at 5+ warnings: the desk asks the seller to kick or ban them on Discord by hand (KickAlert in App).
-    const kickCheck = (r) => { if (r?.kickAlerts?.length) window.dispatchEvent(new CustomEvent('echo:kick', { detail: r.kickAlerts })); };
     const [outcome, setOutcome] = useState('confirmed');
     const [note, setNote] = useState('');
     const [known, setKnown] = useState(true);          // confirming: we know who took them (else: under investigation)
@@ -3773,7 +3763,7 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
         try {
             const list = outcome === 'confirmed' && known ? cleanIds(ids) : [];
             const r = await api(`/api/orders/${order.id}`, { action: 'missing', reportId: report.id, outcome, note: note.trim(), culprits: list });
-            onDone?.(r.report); after(); kickCheck(r);
+            onDone?.(r.report); after();
             toast(outcome !== 'confirmed' ? t('Report closed. The buyer has been told.')
                 : r.warned ? t('Theft logged, {count} warned. The buyer has been told.', { count: plural(r.warned, 'culprit') })
                 : t('Theft logged, culprit under investigation. The buyer has been told.'), 'success');
@@ -3788,7 +3778,7 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
         try {
             const r = await api(`/api/orders/${order.id}`, { action: 'missing-culprits', reportId: report.id, culprits: cleanIds(warnIds),
                 done: report.investigating ? closeIt : false });
-            onDone?.(r.report); after(); kickCheck(r);
+            onDone?.(r.report); after();
             setWarning(false); setWarnIds(['']);
             toast(r.report?.investigating ? t('{count} warned and logged. The investigation stays open.', { count: plural(r.warned, 'culprit') })
                 : t('{count} warned and logged.', { count: plural(r.warned, 'culprit') }), 'success');
@@ -3816,7 +3806,7 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
         try {
             const by = relistBy || (named.length ? 'thief' : 'seller');
             const r = await api(`/api/orders/${order.id}`, { action: 'missing-clear', reportId: report.id, note: clearNote.trim(), verified, by });
-            onDone?.(r.report); after(); kickCheck(r);
+            onDone?.(r.report); after();
             setClearing(false);
             toast(t('Theft report closed. The buyer was told to buy the re-listed planes.'), 'success');
         } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
@@ -4002,21 +3992,6 @@ function CopyId({ id, className = '' }) {
     return html`<button type="button" onClick=${copy} title=${t('Copy Discord ID')}
         className=${`inline-flex items-center gap-1 font-mono text-xs text-slate-400 hover:text-sky-300 ${className}`}>
         ${id}<${Icon} name="copy" className="w-3 h-3 shrink-0" /></button>`;
-}
-
-// Punishment system, 5th warning: the bot doesn't kick yet (no "Kick Members"), so the seller is asked to kick or
-// ban the thief from the Echo Discord server by hand (or ask a moderator).
-function KickAlert({ list, onClose }) {
-    return html`<${Modal} open=${true} onClose=${onClose} size="sm" title=${t('⛔ Kick or ban from the server')}
-        subtitle=${t('Punishment system: 5 warnings = kick from the Echo server.')}
-        footer=${html`<${Button} onClick=${onClose}>${t('Got it')}<//>`}>
-        <ul className="space-y-2">${list.map((p) => html`<li key=${p.discordId} className="p-3 rounded-2xl border border-rose-500/40 bg-rose-500/[0.07]">
-            <p className="font-bold text-white">${p.name || t('Discord user')}</p>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5"><${CopyId} id=${p.discordId} />
-                <span className="text-xs font-bold text-rose-200">${t('{n} warnings on record', { n: p.warnings })}</span></div>
-        </li>`)}</ul>
-        <p className="text-sm text-slate-200 mt-3 leading-relaxed">${t('They are now banned from the web market automatically, until an admin lifts it. Also kick or ban them from the Echo Discord server (right-click the user → Kick / Ban), or ask a server moderator to: the bot cannot kick yet.')}</p>
-    <//>`;
 }
 
 // Sellers' guidelines, step 3: the reminder posted in market-chat (copied, then pasted on Discord by the seller).
