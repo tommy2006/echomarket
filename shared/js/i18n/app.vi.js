@@ -334,6 +334,7 @@ export default {
  "Group: by family": "Nhóm: theo dòng máy bay",
  "Hand over": "Bàn giao",
  "Hand {ref} to {airline}?": "Bàn giao {ref} cho {airline}?",
+ "Heads-up: most of our sellers live in Southeast Asia, where it's night right now (21:00–06:00, UTC+8). Your order is safe in the queue, but it will probably be taken and delivered later than usual, once our sellers are back online. Thanks for your patience!": "Lưu ý: phần lớn seller của chúng tôi sống ở Đông Nam Á, nơi hiện đang là ban đêm (21:00–06:00, UTC+8). Đơn của bạn vẫn an toàn trong hàng chờ, nhưng có thể được nhận và giao muộn hơn thường lệ, khi seller trở lại. Cảm ơn bạn đã kiên nhẫn!",
  "Hide": "Ẩn",
  "Hide details": "Ẩn chi tiết",
  "Home": "Trang chủ",

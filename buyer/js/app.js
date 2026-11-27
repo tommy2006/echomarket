@@ -23,6 +23,8 @@ let BUDGET_TIER = 0;
 const LS_ANNOUNCEMENTS = 'echo_announcements_seen_v1';
 // Most sellers are in Southeast Asia (same text and hours as the server's): 21:00–06:00 UTC+8.
 const SEA_NIGHT_TEXT = "Heads-up: most of our sellers live in Southeast Asia, where it's night right now (21:00–06:00, UTC+8). Your order is safe in the queue, but it will probably be taken and delivered later than usual, once our sellers are back online. Thanks for your patience!";
+// Written out in t('…') so the translation builder finds it (t(SEA_NIGHT_TEXT) with a variable is never translated).
+const seaNightText = () => t("Heads-up: most of our sellers live in Southeast Asia, where it's night right now (21:00–06:00, UTC+8). Your order is safe in the queue, but it will probably be taken and delivered later than usual, once our sellers are back online. Thanks for your patience!");
 const isSeaNight = (when = new Date()) => { const h = (new Date(when).getUTCHours() + 8) % 24; return h >= 21 || h < 6; };
 
 const LS_CART = 'echo_cart_v2';
@@ -400,7 +402,7 @@ function App() {
             onClose=${() => { setCelebrated(true); api('/api/me', { action: 'budget-seen', key: standing.budget.key }).catch(() => {}); }} />`}
         ${nightNotice && html`<${Modal} open=${true} onClose=${() => setNightNotice(false)} title=${t('🌙 Your order is in, expect a wait')} size="sm"
             footer=${html`<${Button} onClick=${() => setNightNotice(false)}>${t('Got it')}<//>`}>
-            <p className="text-sm text-slate-200 leading-relaxed">${t(SEA_NIGHT_TEXT)}</p>
+            <p className="text-sm text-slate-200 leading-relaxed">${seaNightText()}</p>
         <//>`}
         ${punishNotice && html`<${Modal} open=${true} onClose=${seePunish} size="sm" title=${t('📢 New: punishment system')}
             subtitle=${t('The Echo server moderators and the market now follow the same rules.')}
@@ -1233,7 +1235,7 @@ function CartDrawer({ open, onClose, cart, setCart, pricelist, airlines, default
                     className="w-full text-left text-xs text-sky-200 flex gap-1.5 hover:text-white"><${Icon} name="tag" className="w-3.5 h-3.5 mt-px shrink-0 text-sky-300" />
                     <span>${t('Some of these planes might be on #ffa-listings. See above.')}</span></button>`}
                 ${problems.length > 0 && cart.length > 0 && html`<p className="text-xs text-amber-300 flex gap-1.5"><${Icon} name="info" className="w-3.5 h-3.5 mt-px" />${problems[0]}</p>`}
-                ${session && cart.length > 0 && isSeaNight() && html`<p className="text-xs text-indigo-200 flex gap-1.5 p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-400/20"><${Icon} name="moon" className="w-3.5 h-3.5 mt-px shrink-0" />${t(SEA_NIGHT_TEXT)}</p>`}
+                ${session && cart.length > 0 && isSeaNight() && html`<p className="text-xs text-indigo-200 flex gap-1.5 p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-400/20"><${Icon} name="moon" className="w-3.5 h-3.5 mt-px shrink-0" />${seaNightText()}</p>`}
                 ${!session ? html`<${Button} variant="discord" size="lg" className="w-full" onClick=${signInWithDiscord}><${DiscordLogo} /> ${t('Sign in to send')}<//>`
                 : html`<${Button} size="lg" className="w-full" icon="send" busy=${busy} disabled=${problems.length > 0} onClick=${submit}>${t('Send order to sellers')}<//>`}
             </div>

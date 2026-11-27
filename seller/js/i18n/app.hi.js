@@ -334,6 +334,7 @@ export default {
  "Group: by family": "समूह: फ़ैमिली के अनुसार",
  "Hand over": "सौंपें",
  "Hand {ref} to {airline}?": "{ref} को {airline} को सौंपें?",
+ "Heads-up: most of our sellers live in Southeast Asia, where it's night right now (21:00–06:00, UTC+8). Your order is safe in the queue, but it will probably be taken and delivered later than usual, once our sellers are back online. Thanks for your patience!": "ध्यान दें: हमारे ज़्यादातर सेलर दक्षिण-पूर्व एशिया में रहते हैं, जहाँ अभी रात है (21:00–06:00, UTC+8)। आपका ऑर्डर कतार में सुरक्षित है, लेकिन सेलरों के वापस ऑनलाइन आने पर यह सामान्य से देर से लिया और डिलीवर हो सकता है। धैर्य के लिए धन्यवाद!",
  "Hide": "छिपाएँ",
  "Hide details": "विवरण छिपाएँ",
  "Home": "होम",

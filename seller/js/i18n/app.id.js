@@ -334,6 +334,7 @@ export default {
  "Group: by family": "Kelompok: per keluarga",
  "Hand over": "Serahkan",
  "Hand {ref} to {airline}?": "Serahkan {ref} ke {airline}?",
+ "Heads-up: most of our sellers live in Southeast Asia, where it's night right now (21:00–06:00, UTC+8). Your order is safe in the queue, but it will probably be taken and delivered later than usual, once our sellers are back online. Thanks for your patience!": "Info: sebagian besar seller kami tinggal di Asia Tenggara, yang sekarang sedang malam (21:00–06:00, UTC+8). Pesananmu aman di antrean, tetapi kemungkinan baru diambil dan dikirim lebih lambat dari biasanya, saat seller kembali online. Terima kasih atas kesabaranmu!",
  "Hide": "Sembunyikan",
  "Hide details": "Sembunyikan detail",
  "Home": "Beranda",

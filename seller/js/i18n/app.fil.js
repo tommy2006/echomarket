@@ -334,6 +334,7 @@ export default {
  "Group: by family": "Grupo: ayon sa pamilya",
  "Hand over": "Ipasa",
  "Hand {ref} to {airline}?": "Ipasa ang {ref} sa {airline}?",
+ "Heads-up: most of our sellers live in Southeast Asia, where it's night right now (21:00–06:00, UTC+8). Your order is safe in the queue, but it will probably be taken and delivered later than usual, once our sellers are back online. Thanks for your patience!": "Paalala: karamihan sa mga seller namin ay nasa Southeast Asia, kung saan gabi ngayon (21:00–06:00, UTC+8). Ligtas ang order mo sa pila, pero malamang na mas matagal bago ito makuha at maihatid, kapag online na ulit ang mga seller. Salamat sa pasensya!",
  "Hide": "Itago",
  "Hide details": "Itago ang detalye",
  "Home": "Home",
