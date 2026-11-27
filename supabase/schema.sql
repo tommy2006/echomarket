@@ -648,6 +648,18 @@ insert into public.missing_report_culprits (report_id, order_id, discord_id, war
 select r.id, r.order_id, m.discord_id, r.warning_id, r.resolved_by, r.resolved_by_name, coalesce(r.resolved_at, r.created_at)
 from public.missing_reports r join public.market_messages m on m.id = r.warning_id
 on conflict (report_id, discord_id) do nothing;
+-- Theft reports, 28 November 2026: each thief is marked once, green 'relisted' (re-listed within 24 hours: their
+-- theft warning is removed) or red 'not_relisted' (the warning stays). The report closes when all are marked.
+alter table public.missing_report_culprits add column if not exists decision text check (decision in ('relisted', 'not_relisted'));
+alter table public.missing_report_culprits add column if not exists decided_at      timestamptz;
+alter table public.missing_report_culprits add column if not exists decided_by_name text;
+-- Warnings removed before this (one by one, or a whole report at once) count as re-listed in time.
+update public.missing_report_culprits c
+set decision = 'relisted',
+    decided_at = coalesce(c.warning_cleared_at, r.record_cleared_at),
+    decided_by_name = coalesce(c.warning_cleared_by_name, r.record_cleared_by_name)
+from public.missing_reports r
+where r.id = c.report_id and c.decision is null and (c.warning_cleared_at is not null or r.record_cleared_at is not null);
 
 -- Market-wide settings that admins change on the seller desk (no redeploy needed), e.g.
 --   order_channel_ids: Discord channels where buyers may use /order and /airline (empty = anywhere).

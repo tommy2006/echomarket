@@ -49,13 +49,14 @@ export const GUIDE = [
     ] },
     { title: 'Missing planes & thefts', icon: 'shield-alert', items: [
         ['Missing-plane report', 'You get a DM when a buyer says planes listed for them were bought by someone else. If you are on vacation, you get nothing: the buyer is told and can ask the other sellers (a post in the new-orders channel) to re-list early.'],
-        ["Sellers' guidelines", '1 identify the thief · 2 warn them on the website · 3 remind them in market-chat · 4 re-listed within 24 h: clear their warning · 5 later: the warning stays · 6 never: a seller re-lists and closes the report. Shown at the top of Safety → Theft reports.'],
+        ["Sellers' guidelines", '1 identify the thief · 2 warn them on the website · 3 remind them in market-chat · 4 re-listed within 24 h: Re-listed in time · 5 later: Not re-listed in time, the warning stays · 6 never: a seller re-lists, then Not re-listed in time. Shown at the top of Safety → Theft reports.'],
         ['Theft confirmed / Not a theft', 'Close the report on the order; the buyer sees your note. Sellers on the order, Lead Ambassadors and Market Admins only.'],
         ['Warn culprits', 'Add one or more Discord IDs to warn them automatically, or choose Under investigation.'],
-        ['market-chat reminder', 'Next to each culprit: fill in the amount and aircraft type, copy the ready-made reminder and paste it in market-chat.'],
+        ['market-chat reminder', "Under each culprit's name: fill in the amount and aircraft type, copy the ready-made reminder and paste it in market-chat."],
         ['Safety → Theft reports', 'Needs attention, Confirmed thefts, All reports; anyone can Identify & warn culprits later.'],
-        ['Clear warning', "Next to each culprit, at any time: they re-listed within 24 hours, so their theft warning leaves their record (DM + log). The 24 hours are counted outside the app."],
-        ['Close theft report', 'The planes are listed for the buyer again, by the thief or by a seller (the thief never did); with or without a warning on record. Sellers on the order, Lead Ambassadors and Market Admins.'],
+        ['Re-listed in time', "In each culprit's box: they re-listed within 24 hours (counted outside the app). The box turns green and their theft warning leaves their record (DM + log)."],
+        ['Not re-listed in time', "In each culprit's box: re-listed later, or never (then a seller re-lists). The box turns red and the warning stays on their record (DM + log)."],
+        ['Closing a theft report', 'Automatic once every culprit is marked: the buyer is told to buy the planes. Warning another culprit reopens it. With nobody identified: Close theft report once a seller re-listed. Sellers on the order, Lead Ambassadors and Market Admins.'],
         ['Close investigation', "The culprit couldn't be identified."]
     ] },
     { title: 'Admins only', icon: 'shield', admin: true,

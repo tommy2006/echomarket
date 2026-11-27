@@ -60,13 +60,13 @@ Everything the desk can do, in one place. **<https://desk.echoalliances.com>**
 
 ## 🚨 Missing planes & thefts
 - **Missing-plane report:** you get a DM when a buyer says planes listed for them were bought by someone else. On vacation you get nothing: the buyer is told and can ask the other sellers to re-list early (a post here in the new-orders channel).
-- **Sellers' guidelines:** 1 identify the thief · 2 warn them on the website · 3 remind them in #market-chat · 4 re-listed within 24 h → *Clear warning* · 5 later → the warning stays · 6 never → a seller re-lists and closes the report.
+- **Sellers' guidelines:** 1 identify the thief · 2 warn them on the website · 3 remind them in #market-chat · 4 re-listed within 24 h → *Re-listed in time* · 5 later → *Not re-listed in time*, the warning stays · 6 never → a seller re-lists, then *Not re-listed in time*.
 - **Theft confirmed / Not a theft:** close the report on the order; the buyer sees your note. Sellers on the order, Lead Ambassadors and Market Admins only.
 - **Warn culprits:** add one or more Discord IDs to warn them automatically, or choose *Under investigation*.
 - **Safety → Theft reports:** *Needs attention*, *Confirmed thefts*, *All reports*; anyone can *Identify & warn culprits* later.
-- **market-chat reminder:** next to each culprit: amount + aircraft type → copy the ready-made reminder for #market-chat.
-- **Clear warning:** next to each culprit, any time: re-listed within 24 hours → their theft warning leaves their record.
-- **Close theft report:** planes listed for the buyer again (by the thief, or by a seller if the thief never did), with or without a warning on record.
+- **market-chat reminder:** under each culprit's name: amount + aircraft type → copy the ready-made reminder for #market-chat.
+- **Re-listed in time / Not re-listed in time:** in each culprit's box → green, warning removed / red, warning stays.
+- **Closing:** automatic once every culprit is marked (the buyer is told to buy the planes); warning another culprit reopens it. Nobody identified → *Close theft report*.
 - **Close investigation:** culprit couldn't be identified.
 
 ━━━━━━━━━━━━━━━━━━━━

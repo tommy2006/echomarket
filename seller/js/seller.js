@@ -3044,7 +3044,9 @@ function PersonRecord({ discordId, seller, userId, orders, onOpenOrder }) {
             : html`<ul className="space-y-2">${reports.map((r) => {
                 const o = orderOf(r.order_id);
                 const c = culprits.find((x) => x.report_id === r.id);
-                const state = r.record_cleared_at ? [t('Planes re-listed · warning removed from record'), 'text-emerald-200']
+                const d = c ? c.decision || (c.warning_cleared_at ? 'relisted' : null) : r.record_cleared_at ? 'relisted' : null;
+                const state = d === 'relisted' ? [t('Re-listed in time · warning removed'), 'text-emerald-200']
+                    : d === 'not_relisted' ? [t('Not re-listed in time · warning kept'), 'text-rose-200']
                     : r.status === 'CLEARED' ? [t('Planes re-listed · warning still on record'), 'text-emerald-200']
                     : [t('Theft confirmed · planes not re-listed yet'), 'text-amber-200'];
                 return html`<li key=${r.id} className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1">
@@ -3795,17 +3797,15 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
             toast(t('Investigation closed: culprit not identified.'), 'success');
         } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
     };
-    // Close a confirmed theft once the planes are listed for the buyer again (checked in-game): re-listed by the
-    // thief, or by a seller when the thief never did (also when nobody was identified). Warnings stay on record.
+    // A confirmed theft with nobody named on it: closed by hand once a seller re-listed the planes for the buyer
+    // (checked in-game). With thieves named, the report closes by itself once each one is marked (decide below).
     const [clearing, setClearing] = useState(false);
     const [clearNote, setClearNote] = useState('');
     const [verified, setVerified] = useState(false);
-    const [relistBy, setRelistBy] = useState(null);
     const clear = async () => {
         setBusy(true);
         try {
-            const by = relistBy || (named.length ? 'thief' : 'seller');
-            const r = await api(`/api/orders/${order.id}`, { action: 'missing-clear', reportId: report.id, note: clearNote.trim(), verified, by });
+            const r = await api(`/api/orders/${order.id}`, { action: 'missing-clear', reportId: report.id, note: clearNote.trim(), verified, by: 'seller' });
             onDone?.(r.report); after();
             setClearing(false);
             toast(t('Theft report closed. The buyer was told to buy the re-listed planes.'), 'success');
@@ -3815,24 +3815,36 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
     // re-listed yet (the warning stays on their record). Green: the thief re-listed the planes.
     const RED = 'text-rose-200 border-rose-500/40 bg-rose-500/[0.07]', YELLOW = 'text-amber-100 border-amber-400/40 bg-amber-400/[0.07]';
     const GREEN = 'text-emerald-200 border-emerald-500/40 bg-emerald-500/[0.07]', GREY = 'text-slate-200 border-slate-800 bg-slate-950';
+    // Each thief is marked once: green = re-listed in time (warning removed), red = not (warning stays).
+    // Earlier desks only removed warnings: those count as green.
+    const decisionOf = (c) => c.decision || (c.warning_cleared_at ? 'relisted' : null);
+    const marks = culprits.map(decisionOf);
+    const nGreen = marks.filter((d) => d === 'relisted').length, nRed = marks.filter((d) => d === 'not_relisted').length;
+    const closedLabel = !culprits.length ? t('Closed · planes re-listed by a seller')
+        : !nRed ? t('Closed · re-listed in time') : !nGreen ? t('Closed · not re-listed in time, warning kept')
+        : t('Closed · {green} in time, {red} not in time', { green: nGreen, red: nRed });
     const head = report.status === 'OPEN' ? [RED, 'shield-alert', t('Reported, needs checking')]
         : report.status === 'CONFIRMED' && named.length ? [YELLOW, 'user-x', t('Thief identified · planes not re-listed yet')]
         : report.status === 'CONFIRMED' && report.investigating ? [RED, 'shield-x', t('Theft confirmed · thief not identified yet')]
         : report.status === 'CONFIRMED' ? [GREY, 'shield-x', t('Theft confirmed · thief could not be identified')]
-        : report.status === 'CLEARED' ? [GREEN, 'shield-check', report.relisted_by === 'seller' ? t('Closed · planes re-listed by a seller') : t('Planes re-listed by the thief')]
+        : report.status === 'CLEARED' ? [GREEN, 'shield-check', closedLabel]
         : [GREY, 'circle-check', t('Not a theft')];
-    // A thief who re-listed within 24 hours (counted outside the app, so the button is always there): take their
-    // theft warning off their record. One culprit at a time; older reports: all at once.
-    const perCulprit = culprits.length > 0 && 'warning_cleared_at' in culprits[0];
-    const clearRecord = async (c) => {
-        const ok = await ask({ title: t("Clear {name}'s warning?", { name: c?.name || t('the thief') }), confirmLabel: t('Clear warning'),
-            message: t('Only if they re-listed the planes within 24 hours of the warning. It is removed from their disciplinary record; they are told by DM, and it is logged. The report itself stays.') });
+    // Sellers' guidelines, steps 4–6 (the 24 hours are counted outside the app). The report closes by itself once
+    // every thief is marked.
+    const decide = async (c, decision) => {
+        const name = c.name || c.discord_id;
+        const ok = await ask(decision === 'relisted'
+            ? { title: t('{name} re-listed in time?', { name }), confirmLabel: t('Re-listed in time'),
+                message: t('They re-listed the planes for the buyer within 24 hours of the warning (checked in-game). Their warning is removed from their record, and they are told by DM.') }
+            : { title: t('{name} did not re-list in time?', { name }), confirmLabel: t('Not re-listed in time'), danger: true,
+                message: t("They re-listed the planes after 24 hours, or never (then a seller re-lists them). The warning stays on their record for good, and they are told by DM. Make sure the planes are listed for the buyer again before you press.") });
         if (!ok) return;
         setBusy(true);
         try {
-            const r = await api(`/api/orders/${order.id}`, { action: 'missing-record-clear', reportId: report.id, ...(perCulprit && c ? { discordId: c.discord_id } : {}) });
+            const r = await api(`/api/orders/${order.id}`, { action: 'missing-decide', reportId: report.id, discordId: c.discord_id, decision });
             onDone?.(r.report); after();
-            toast(t('Warning removed from the record.'), 'success');
+            toast(r.closed ? t('Every thief is marked: theft report closed. The buyer was told to buy the re-listed planes.')
+                : decision === 'relisted' ? t('Warning removed from the record.') : t('Warning kept on the record.'), 'success');
         } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
     };
     const [reminder, setReminder] = useState(null);   // the culprit whose market-chat reminder is open
@@ -3847,38 +3859,42 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
         ${theft && html`<div className="rounded-xl border border-slate-800 bg-slate-900/60 p-2.5 space-y-1.5">
             <p className="label text-slate-500">${!named.length ? t('Culprit') : t('Culprits ({n})', { n: named.length })}</p>
             ${named.length ? html`<ul className="space-y-2">${named.map((c) => {
-                const cleared = perCulprit ? c.warning_cleared_at : report.record_cleared_at;
-                return html`<li key=${c.id} className="text-xs text-slate-200 space-y-1.5">
+                const d = c.id === 'legacy' ? null : decisionOf(c);
+                const box = d === 'relisted' ? 'border-emerald-500/40 bg-emerald-500/[0.1]' : d === 'not_relisted' ? 'border-rose-500/40 bg-rose-500/[0.1]' : 'border-slate-800 bg-slate-950/60';
+                const by = c.decided_by_name || c.warning_cleared_by_name;
+                return html`<li key=${c.id} className=${`text-xs text-slate-200 space-y-1.5 p-2.5 rounded-xl border ${box}`}>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <${Icon} name="user-x" className="w-3.5 h-3.5 text-rose-300" /><button type="button" onClick=${() => openLookup(c.discord_id)} title=${t('Full record')}
+                        <${Icon} name=${d === 'relisted' ? 'user-check' : 'user-x'} className=${`w-3.5 h-3.5 ${d === 'relisted' ? 'text-emerald-300' : 'text-rose-300'}`} /><button type="button" onClick=${() => openLookup(c.discord_id)} title=${t('Full record')}
                             className="font-bold underline decoration-dotted decoration-slate-500 underline-offset-4 hover:text-sky-300">${c.name || t('Discord user')}</button>
                         <span className="font-mono text-slate-400">${c.discord_id}</span>
                         ${c.added_by_name && html`<span className="text-slate-500">· ${t('warned by {name}', { name: c.added_by_name })}${c.created_at ? `, ${timeAgo(c.created_at)}` : ''}</span>`}
-                        ${cleared ? html`<span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/15 text-emerald-200 border border-emerald-500/30">
-                                ${t('Warning removed')}${perCulprit && c.warning_cleared_by_name ? ` · ${c.warning_cleared_by_name}` : ''}</span>`
-                            : html`<span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-400/15 text-amber-200 border border-amber-400/30">${t('Warning on record')}</span>`}
                     </div>
-                    <div className="flex flex-wrap gap-1.5 pl-5">
-                        <${Button} size="sm" variant="ghost" icon="message-square-text" onClick=${() => setReminder(reminder === c.discord_id ? null : c.discord_id)}>${t('market-chat reminder')}<//>
-                        ${!cleared && canClose && html`<${Button} size="sm" variant="secondary" icon="eraser" busy=${busy} onClick=${() => clearRecord(c)}>${t('Clear warning')}<//>`}
-                    </div>
-                    ${reminder === c.discord_id && html`<${MarketChatReminder} culprit=${c} order=${order} />`}
+                    ${d === 'relisted' ? html`<p className="font-bold text-emerald-200 flex items-center gap-1.5"><${Icon} name="circle-check" className="w-3.5 h-3.5" />${t('Re-listed in time · warning removed')}${by ? ` · ${by}` : ''}</p>`
+                        : d === 'not_relisted' ? html`<p className="font-bold text-rose-200 flex items-center gap-1.5"><${Icon} name="circle-x" className="w-3.5 h-3.5" />${t('Not re-listed in time · warning kept')}${by ? ` · ${by}` : ''}</p>`
+                        : html`<p className="text-amber-200 flex flex-wrap items-center gap-x-1.5"><span className="font-bold">${t('Warning on record, waiting for the re-listing')}</span>
+                            <span className="text-slate-500">·</span><button type="button" onClick=${() => setReminder(reminder === c.discord_id ? null : c.discord_id)}
+                                className="inline-flex items-center gap-1 text-sky-300 hover:text-sky-200 underline underline-offset-2"><${Icon} name="message-square-text" className="w-3 h-3" />${t('market-chat reminder')}</button></p>`}
+                    ${reminder === c.discord_id && !d && html`<${MarketChatReminder} culprit=${c} order=${order} />`}
+                    ${!d && c.id !== 'legacy' && canClose && html`<div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                        <${Button} size="sm" icon="check" busy=${busy} className="!bg-emerald-500 !text-[#fff] hover:!bg-emerald-400" onClick=${() => decide(c, 'relisted')}>${t('Re-listed in time')}<//>
+                        <${Button} size="sm" variant="danger" icon="x" busy=${busy} onClick=${() => decide(c, 'not_relisted')}>${t('Not re-listed in time')}<//>
+                    </div>`}
                 </li>`;
             })}</ul>`
             : html`<p className="text-xs text-slate-400">${report.investigating ? t('🔍 Not identified yet. Found out who it was? Warn them below.') : t('Not identified (investigation closed).')}</p>`}
         </div>`}
-        ${report.status === 'CONFIRMED' && named.length > 0 && html`<p className="text-xs text-amber-100/90 flex items-start gap-1.5"><${Icon} name="triangle-alert" className="w-3.5 h-3.5 mt-0.5 shrink-0" />${t('Remind them in market-chat. Re-listed within 24 hours: clear their warning. Later: the warning stays.')}</p>`}
-        ${report.status === 'CLEARED' && html`<p className="text-xs text-emerald-200/90">${report.cleared_by_name}: “${report.cleared_note}” · ${timeAgo(report.cleared_at)}</p>`}
-        ${!perCulprit && report.record_cleared_at && html`<p className="text-xs text-emerald-200/90 flex items-center gap-1.5"><${Icon} name="eraser" className="w-3.5 h-3.5" />${t("Removed from the thief's record by {name}", { name: report.record_cleared_by_name || t('a seller') })} · ${timeAgo(report.record_cleared_at)}</p>`}
+        ${report.status === 'CONFIRMED' && culprits.length > 0 && html`<p className="text-xs text-amber-100/90 flex items-start gap-1.5"><${Icon} name="triangle-alert" className="w-3.5 h-3.5 mt-0.5 shrink-0" />${t('Remind each thief in market-chat, then mark them: re-listed within 24 hours, or not. The report closes once every thief is marked.')}</p>`}
+        ${report.status === 'CLEARED' && html`<p className="text-xs text-emerald-200/90">${report.cleared_note ? `${report.cleared_by_name}: “${report.cleared_note}”` : t('Closed by {name}', { name: report.cleared_by_name || t('a seller') })} · ${timeAgo(report.cleared_at)}</p>`}
 
         ${theft && !warning && !clearing && html`<div className="flex flex-wrap items-center gap-2 pt-1">
             <${Button} size="sm" variant="danger" icon="user-x" onClick=${() => setWarning(true)}>
                 ${report.investigating ? t('Identify & warn culprits') : named.length ? t('Warn another culprit') : t('Warn a culprit')}<//>
             ${report.investigating && html`<${Button} size="sm" variant="ghost" busy=${busy} onClick=${giveUp}>${t("Can't identify: close investigation")}<//>`}
-            ${report.status === 'CONFIRMED' && canClose && html`<${Button} size="sm" variant="secondary" icon="shield-check" className="ml-auto" onClick=${() => setClearing(true)}>${t('Close theft report')}<//>`}
+            ${report.status === 'CONFIRMED' && canClose && !culprits.length && html`<${Button} size="sm" variant="secondary" icon="shield-check" className="ml-auto" onClick=${() => setClearing(true)}>${t('Close theft report')}<//>`}
         </div>`}
         ${theft && warning && html`<div className="pt-2 border-t border-slate-800 space-y-2">
-            <p className="text-xs text-slate-300">${t('Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record).')}</p>
+            <p className="text-xs text-slate-300">${t('Each person gets an automatic market warning (Discord DM, logged in the moderation channel, on their disciplinary record).')}
+                ${report.status === 'CLEARED' ? ' ' + t('The report reopens until they are marked.') : ''}</p>
             <${CulpritInputs} ids=${warnIds} setIds=${setWarnIds} />
             ${report.investigating && html`<label className="flex items-start gap-2 text-xs text-slate-200 cursor-pointer">
                 <input type="checkbox" checked=${closeIt} onChange=${(e) => setCloseIt(e.target.checked)} className="mt-0.5 accent-rose-400" />
@@ -3890,21 +3906,15 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
                     ${t('Warn {count}', { count: plural(cleanIds(warnIds).length || 1, 'culprit') })}<//>
             </div>
         </div>`}
-        ${report.status === 'CONFIRMED' && canClose && clearing && html`<div className="pt-2 border-t border-slate-800 space-y-2">
-            <p className="text-xs font-bold text-slate-300">${t('Who re-listed the planes for the buyer?')}</p>
-            <div className="grid grid-cols-2 gap-1.5">${[['thief', t('The thief')], ['seller', t('A seller (the thief never did)')]].map(([k, label]) => {
-                const on = (relistBy || (named.length ? 'thief' : 'seller')) === k;
-                const off = k === 'thief' && !named.length;
-                return html`<button key=${k} type="button" disabled=${off} onClick=${() => setRelistBy(k)}
-                    className=${`py-2 px-2 rounded-xl border text-xs font-bold disabled:opacity-40 ${on ? 'bg-white text-slate-950 border-white' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}>${label}</button>`;
-            })}</div>
+        ${report.status === 'CONFIRMED' && canClose && clearing && !culprits.length && html`<div className="pt-2 border-t border-slate-800 space-y-2">
+            <p className="text-xs font-bold text-slate-300">${t('Nobody was identified: a seller re-lists the planes for the buyer, then closes the report.')}</p>
             <textarea value=${clearNote} maxLength="1000" rows="2" onChange=${(e) => setClearNote(e.target.value)} className="input"
                 placeholder=${t('What was re-listed and where, e.g. 2× A320neo listed again at WIII')}></textarea>
             <label className="flex items-start gap-2 text-xs text-slate-200 cursor-pointer">
                 <input type="checkbox" checked=${verified} onChange=${(e) => setVerified(e.target.checked)} className="mt-0.5 accent-emerald-400" />
                 <span>${t('I checked in-game: the planes are listed for the buyer again.')}</span>
             </label>
-            <p className="text-[11px] text-slate-500">${t('Logged in the moderation channel. The buyer is told to buy them; the culprits are told the case is closed. Warnings stay on record unless you clear them (re-listed by the thief within 24 hours).')}</p>
+            <p className="text-[11px] text-slate-500">${t('Logged in the moderation channel. The buyer is told to buy them.')}</p>
             <div className="flex justify-end gap-2">
                 <${Button} size="sm" variant="ghost" onClick=${() => setClearing(false)}>${t('Cancel')}<//>
                 <${Button} size="sm" icon="shield-check" busy=${busy} disabled=${!verified || !clearNote.trim()} onClick=${clear}>${t('Close theft report')}<//>
@@ -4023,10 +4033,10 @@ function TheftGuidelines() {
     const steps = [
         t('Identify the thief: check in-game who bought the planes.'),
         t('Warn them on the website: Theft confirmed → add their Discord ID. They get an automatic warning.'),
-        t('Post a reminder in market-chat: press market-chat reminder next to their name, then paste it.'),
-        t('Re-listed within 24 hours: press Clear warning next to their name.'),
-        t('Re-listed after 24 hours: the warning stays on their record. (The 24 hours are counted outside the app, so Clear warning is always there.)'),
-        t('Never re-listed: the warning stays, a seller re-lists the planes, then closes the report.')
+        t('Post a reminder in market-chat: press market-chat reminder under their name, then paste it.'),
+        t('Re-listed within 24 hours: press Re-listed in time in their box (it turns green). Their warning is removed.'),
+        t('Re-listed after 24 hours: press Not re-listed in time (it turns red). The warning stays on their record.'),
+        t('Never re-listed: a seller re-lists the planes, then press Not re-listed in time. The warning stays.')
     ];
     return html`<section className="rounded-2xl border border-sky-400/30 bg-sky-400/[0.05]">
         <button type="button" onClick=${toggle} aria-expanded=${!folded} className="w-full flex items-center gap-2 px-4 py-3 text-left">
@@ -4038,7 +4048,7 @@ function TheftGuidelines() {
             <ol className="space-y-1.5">${steps.map((s, i) => html`<li key=${i} className="flex gap-2.5 text-sm text-slate-200">
                 <span className="w-5 h-5 shrink-0 rounded-full bg-sky-400/15 text-sky-200 text-[11px] font-black flex items-center justify-center">${i + 1}</span><span>${s}</span></li>`)}</ol>
             <p className="text-xs text-slate-400">${t('Punishments: 3 warnings = 3-day market ban · 4 = 7-day market ban · 5 = kick from the Echo server.')}
-                ${' '}${t('Theft reports are closed by the sellers on the order, Lead Ambassadors and Market Admins, with or without a warning on the thief\'s record.')}</p>
+                ${' '}${t('Thieves are marked by the sellers on the order, Lead Ambassadors and Market Admins. The report closes by itself once every thief is marked; warning another culprit reopens it.')}</p>
         </div>`}
     </section>`;
 }

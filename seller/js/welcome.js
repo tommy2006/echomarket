@@ -157,13 +157,13 @@ const exhibits = () => [
             t('A buyer reports missing planes: the sellers on the order and the admins get a DM.'),
             t('Check in-game, then confirm the theft with every culprit\'s Discord ID, or <b>Under investigation</b>.'),
             t('Any seller can warn culprits later from <b>Theft reports</b> on the front page.'),
-            t('Remind them in market-chat. Re-listed within 24 hours: <b>Clear warning</b>. Later: the warning stays.')
+            t('Remind them in market-chat, then mark each thief: <b>Re-listed in time</b> (green, warning removed) or <b>Not re-listed in time</b> (red, it stays).')
         ],
         detail: [
             [t('Confirm'), t('<b>Theft confirmed</b> → I know who: add one or more Discord IDs (right-click the user → Copy User ID). Each gets an automatic warning: DM, moderation log, disciplinary record.')],
             [t('Not sure yet'), t('Choose <b>Under investigation</b>. Found them later? <b>Identify & warn culprits</b>. Never found? Close the investigation.')],
             [t('Not a theft'), t('Tell the buyer what you found, e.g. the planes are still listed.')],
-            [t('Close the report'), t('The planes are listed for the buyer again (by the thief, or by a seller if the thief never did): close it, and the buyer is told to buy them. Sellers on the order, Lead Ambassadors and Market Admins.')]
+            [t('Closing'), t('The report closes by itself once every thief is marked, and the buyer is told to buy the planes. Naming another culprit reopens it. Marking: sellers on the order, Lead Ambassadors and Market Admins.')]
         ]
     },
     {

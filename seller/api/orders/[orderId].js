@@ -20,15 +20,16 @@
 //                                      automatic warning; no culprits = "under investigation") or 'not_theft'.
 //                                      Sellers on the order, Lead Ambassadors and Market Admins only.
 //   missing-culprits { reportId, culprits: [discordId, …], done }  any seller: name (more) culprits of a
-//                                      confirmed theft later; each is warned and logged. done: true closes the
-//                                      investigation (also with no names: "culprit could not be identified").
-//   missing-clear { reportId, note, verified, by: 'thief'|'seller' }  close a confirmed theft once the planes
-//                                      are listed for the buyer again (checked in-game), by the thief or, if they
-//                                      never did, by a seller. Warnings stay. Logged; buyer and culprits are DMed.
-//   missing-record-clear { reportId, discordId? }  any time on a confirmed or closed theft: remove one culprit's
-//                                      theft warning (they re-listed within 24 hours, counted outside the app), or
-//                                      every one left. Logged; culprits are DMed.
-//                                      missing, missing-clear and missing-record-clear: the sellers on the order,
+//                                      confirmed theft later; each is warned and logged (a closed report reopens
+//                                      for them). done: true closes the investigation (also with no names:
+//                                      "culprit could not be identified").
+//   missing-decide { reportId, discordId, decision: 'relisted'|'not_relisted' }  mark one thief: re-listed within
+//                                      24 hours (green: their theft warning is removed) or not (red: it stays).
+//                                      When every thief is marked, the report closes by itself (buyer told to buy
+//                                      the planes). Logged; the thief is DMed.
+//   missing-clear { reportId, note, verified }  close a confirmed theft with nobody named on it, once a seller
+//                                      re-listed the planes for the buyer (checked in-game). Logged; buyer DMed.
+//                                      missing, missing-decide and missing-clear: the sellers on the order,
 //                                      Lead Ambassadors and Market Admins (not Community Managers).
 //   flag      { flagStatus, flagReason }  seller-only moderation flag
 //   message   { body }                 message to the buyer about this order (any seller); the buyer is DMed
@@ -547,6 +548,8 @@ export default handler(['POST'], async (req, res) => {
             if (done && report.investigating) patch.investigating = false;
             if (!report.warning_id && warned.length) patch.warning_id = warned[0].warningId;
             if (warned.length && report.record_cleared_at) patch.record_cleared_at = null;   // a new warning is on record again
+            // A closed report reopens for the new thieves (they still have to be marked: re-listed in time or not).
+            if (warned.length && report.status === 'CLEARED') patch.status = 'CONFIRMED';
             let result = report;
             if (Object.keys(patch).length) {
                 const { data: upd } = await db.from('missing_reports').update(patch).eq('id', report.id).select();
@@ -559,6 +562,7 @@ export default handler(['POST'], async (req, res) => {
                     ...(warned.length ? [{ name: warned.length > 1 ? `Culprits (${warned.length}) · automatic warnings sent` : 'Culprit · automatic warning sent', value: culpritLines(warned) }] : []),
                     { name: 'By', value: md(accountName(account)), inline: true },
                     { name: 'Investigation', value: result.investigating ? 'still open: more culprits may follow' : warned.length ? 'closed' : 'closed: the culprit could not be identified', inline: true },
+                    ...(patch.status === 'CONFIRMED' ? [{ name: 'Report', value: 'reopened until the new culprits are marked', inline: true }] : []),
                     { name: "Buyer's report", value: md(report.details).slice(0, 1000) }
                 ]
             }) : null;
@@ -580,7 +584,8 @@ export default handler(['POST'], async (req, res) => {
             if (report.status === 'CLEARED') throw new HttpError(409, `${report.cleared_by_name || 'Another seller'} already cleared this theft.`);
             // Everyone named on the report (older reports: the one warning kept on the report).
             const { data: rows } = 'investigating' in report
-                ? await db.from('missing_report_culprits').select('discord_id, name').eq('report_id', report.id) : { data: [] };
+                ? await db.from('missing_report_culprits').select('*').eq('report_id', report.id) : { data: [] };
+            if ((rows || []).length && 'decision' in rows[0]) throw new HttpError(409, 'Mark each thief instead (re-listed in time, or not): the report closes by itself once all are marked.');
             let named = (rows || []).map((c) => c.discord_id);
             if (!named.length && report.warning_id) {
                 const { data: warning } = await db.from('market_messages').select('discord_id').eq('id', report.warning_id).maybeSingle();
@@ -636,71 +641,104 @@ export default handler(['POST'], async (req, res) => {
             return res.json({ ok: true, order, report: cleared[0], logged, culpritTold: dmed.some((d) => d === 'sent'), adminsDmed });
         }
 
-        case 'missing-record-clear': {
-            // A culprit re-listed the planes within 24 hours (counted outside the app): take their theft warning off
-            // their record. Any time while the theft is confirmed or closed. { reportId, discordId } = one culprit;
-            // without discordId: every culprit whose warning is still on record.
-            if (!mayCloseTheft(order, account, seller)) throw new HttpError(403, 'Only the sellers on this order, Lead Ambassadors and Market Admins can remove theft warnings.');
+        case 'missing-decide': {
+            // Sellers' guidelines, per thief: { reportId, discordId, decision }.
+            //   'relisted'      green: they re-listed the planes within 24 hours (counted outside the app): their theft
+            //                   warning is removed from their record.
+            //   'not_relisted'  red: they didn't (late, or never and a seller re-listed them): the warning stays for good.
+            // Once every thief on a confirmed theft is marked, the report closes by itself (buyer told to buy the
+            // planes); naming another culprit later reopens it (missing-culprits).
+            if (!mayCloseTheft(order, account, seller)) throw new HttpError(403, 'Only the sellers on this order, Lead Ambassadors and Market Admins can mark thieves.');
+            const decision = { relisted: 'relisted', not_relisted: 'not_relisted' }[input.decision];
+            if (!decision) throw new HttpError(400, 'Choose: re-listed in time, or not.');
             const { data: report } = await db.from('missing_reports').select('*')
                 .eq('id', Math.floor(Number(input.reportId)) || 0).eq('order_id', order.id).maybeSingle();
             if (!report) throw new HttpError(404, 'Report not found.');
-            if (!('record_cleared_at' in report)) throw new HttpError(503, 'This needs a database update: an admin must re-run supabase/schema.sql.');
-            if (!['CONFIRMED', 'CLEARED'].includes(report.status)) throw new HttpError(409, 'Only a confirmed theft has warnings to remove.');
-            const now = new Date().toISOString();
-            const who = String(input.discordId || '').trim() || null;
+            if (!['CONFIRMED', 'CLEARED'].includes(report.status)) throw new HttpError(409, 'Only a confirmed theft has thieves to mark.');
             const { data: allRows } = await db.from('missing_report_culprits').select('*').eq('report_id', report.id);
-            const perCulprit = (allRows || []).length > 0 && 'warning_cleared_at' in allRows[0];
-            let people = [];
-            let warningIds = [];
-            if (perCulprit) {
-                // Mark each culprit first (only once, even if two people press at the same moment).
-                const todo = allRows.filter((c) => !c.warning_cleared_at && (!who || c.discord_id === who));
-                if (!todo.length) throw new HttpError(409, who ? 'That warning was already removed.' : 'Every warning on this report was already removed.');
-                for (const c of todo) {
-                    const { data: m } = await db.from('missing_report_culprits').update({ warning_cleared_at: now, warning_cleared_by_name: accountName(account) })
-                        .eq('id', c.id).is('warning_cleared_at', null).select();
-                    if (m?.length) { people.push(c.discord_id); if (c.warning_id) warningIds.push(c.warning_id); }
-                }
-                if (!people.length) throw new HttpError(409, 'Someone removed it from the record just now.');
-                // The first culprit's warning is also kept on the report (older desks): only with that culprit.
-                if (report.warning_id && todo.some((c) => c.warning_id === report.warning_id)) warningIds.push(report.warning_id);
-            } else {
-                // Older database or a single-culprit report from before: the whole report at once.
-                if (report.record_cleared_at) throw new HttpError(409, `${report.record_cleared_by_name || 'Someone'} already removed it from the record.`);
-                warningIds = [...new Set([...(allRows || []).map((c) => c.warning_id), report.warning_id].filter(Boolean))];
-                people = (allRows || []).map((c) => c.discord_id);
-                if (!people.length && report.warning_id) {
-                    const { data: w } = await db.from('market_messages').select('discord_id').eq('id', report.warning_id).maybeSingle();
-                    if (w?.discord_id) people = [w.discord_id];
-                }
+            if (!(allRows || []).length) throw new HttpError(409, 'Nobody is named on this report yet.');
+            if (!('decision' in allRows[0])) throw new HttpError(503, 'This needs a database update: an admin must re-run supabase/schema.sql.');
+            const row = allRows.find((c) => c.discord_id === String(input.discordId || '').trim());
+            if (!row) throw new HttpError(404, 'That person is not on this report.');
+            if (row.decision) throw new HttpError(409, `${row.decided_by_name || 'Someone'} already marked them.`);
+            const now = new Date().toISOString();
+            // Mark first (only once, even if two sellers press at the same moment).
+            const { data: marked } = await db.from('missing_report_culprits').update({
+                decision, decided_at: now, decided_by_name: accountName(account),
+                ...(decision === 'relisted' ? { warning_cleared_at: now, warning_cleared_by_name: accountName(account) } : {})
+            }).eq('id', row.id).is('decision', null).select();
+            if (!marked?.length) throw new HttpError(409, 'Someone marked them just now.');
+            const rows = allRows.map((c) => (c.id === row.id ? marked[0] : c));
+            let removed = 0;
+            if (decision === 'relisted') {
+                // (Old single-culprit reports kept the warning on the report itself.)
+                const ids = [row.warning_id || (rows.length === 1 ? report.warning_id : null)].filter(Boolean);
+                const { data: del } = ids.length ? await db.from('market_messages').delete().in('id', ids).eq('kind', 'warning').select('id') : { data: [] };
+                removed = del?.length || 0;
             }
-            // The report counts as cleared from the record once no culprit's warning is left on it.
-            const left = perCulprit ? allRows.filter((c) => !c.warning_cleared_at && !people.includes(c.discord_id)).length : 0;
-            let marked = [report];
-            if (!left && !report.record_cleared_at) {
-                const { data: upd } = await db.from('missing_reports').update({
-                    record_cleared_at: now, record_cleared_by: account.id, record_cleared_by_name: accountName(account)
-                }).eq('id', report.id).is('record_cleared_at', null).select();
-                if (upd?.length) marked = upd;
-                else if (!perCulprit) throw new HttpError(409, 'Someone removed it from the record just now.');
+            // The report: no warning left on it → off the record; every thief marked → closed.
+            const patch = {};
+            if (!rows.some((c) => c.decision !== 'relisted') && !report.record_cleared_at) {
+                Object.assign(patch, { record_cleared_at: now, record_cleared_by: account.id, record_cleared_by_name: accountName(account) });
             }
-            warningIds = [...new Set(warningIds)];
-            const { data: removed } = warningIds.length
-                ? await db.from('market_messages').delete().in('id', warningIds).eq('kind', 'warning').select('id') : { data: [] };
+            const closing = report.status === 'CONFIRMED' && rows.every((c) => c.decision);
+            if (closing) {
+                Object.assign(patch, {
+                    status: 'CLEARED', cleared_at: now, cleared_by: account.id, cleared_by_name: accountName(account),
+                    ...('relisted_by' in report ? { relisted_by: rows.every((c) => c.decision === 'relisted') ? 'thief' : 'seller' } : {}),
+                    ...(report.investigating ? { investigating: false } : {})
+                });
+            }
+            let result = report;
+            if (Object.keys(patch).length) {
+                let q = db.from('missing_reports').update(patch).eq('id', report.id);
+                if (closing) q = q.eq('status', 'CONFIRMED');
+                const { data: upd } = await q.select();
+                if (upd?.length) result = upd[0];
+            }
+            const closed = closing && result.status === 'CLEARED';
+            const outcome = (c) => (c.decision === 'relisted' ? 're-listed in time, warning removed' : c.decision ? 'not re-listed in time, warning kept' : 'not marked yet');
             const logged = await logModeration({
-                title: `🧹 Theft removed from the record · ${plain(ref)}`, color: EMBED_COLORS.fulfilled,
+                title: closed ? `✅ Theft report closed · ${plain(ref)}`
+                    : decision === 'relisted' ? `🧹 Re-listed in time: warning removed · ${plain(ref)}` : `📌 Not re-listed in time: warning kept · ${plain(ref)}`,
+                color: closed || decision === 'relisted' ? EMBED_COLORS.fulfilled : EMBED_COLORS.declined,
                 fields: [
-                    { name: people.length > 1 ? 'Culprits' : 'Culprit', value: people.map((id) => `<@${id}>`).join(' ').slice(0, 1000) || 'unknown', inline: true },
+                    { name: 'Culprit', value: `<@${row.discord_id}>${row.name ? ` (${md(row.name)})` : ''}: ${outcome(marked[0])}`.slice(0, 1000) },
                     { name: 'By', value: md(accountName(account)), inline: true },
-                    { name: 'Warnings removed', value: String(removed?.length || 0), inline: true },
-                    { name: 'Why', value: 'The thief re-listed the planes for the buyer within 24 hours.' }
+                    ...(closed ? [{ name: 'Every culprit', value: rows.map((c) => `<@${c.discord_id}>: ${outcome(c)}`).join('\n').slice(0, 1000) },
+                        { name: 'Report', value: 'closed: every culprit is marked. The buyer was told to buy the re-listed planes.' }] : [])
                 ]
             });
-            for (const id of people) {
-                const gone = (L) => ({ title: L('removed.title', { ref }), description: L('removed.body') });
-                await dmDiscordUser(id, { ...gone(EN), local: gone, color: EMBED_COLORS.progress });
+            // The thief.
+            const dm = decision === 'relisted'
+                ? (L) => ({ title: L('removed.title', { ref }), description: L('removed.body') })
+                : (L) => ({ title: L('closed.title', { ref }), description: L('kept.body') });
+            const thiefTold = await dmDiscordUser(row.discord_id, { ...dm(EN), local: dm, color: decision === 'relisted' ? EMBED_COLORS.progress : EMBED_COLORS.declined });
+            let adminsDmed = 0;
+            if (closed) {
+                await addEvent(order, 'MISSING', account, { message: 'The missing planes were re-listed for you.' });
+                // The buyer, once (a report reopened for a late culprit and closed again doesn't tell them twice).
+                if (order.buyer_id && !report.cleared_at) {
+                    const { data: buyer } = await db.from('accounts').select('*').eq('id', order.buyer_id).maybeSingle();
+                    const back = (L) => ({ title: L('back.title', { ref }), description: L('back.body').replace(/:\s*$/, '.').replace(/：\s*$/, '。') });
+                    if (buyer) await sendDM(buyer, { ...back(EN), local: back, color: EMBED_COLORS.progress, url: BUYER_URL ? `${BUYER_URL}/#orders` : undefined });
+                }
+                // Punishment system, kick step: thieves whose warning stays and who have 5+ warnings on record → the
+                // Market Admins are DMed to kick and ban them (when the report is closed; only those marked since the
+                // last close, so a reopened report doesn't repeat it).
+                const since = report.cleared_at || '';
+                const kept = rows.filter((c) => c.decision === 'not_relisted' && (!since || (c.decided_at || '') > since)).map((c) => c.discord_id);
+                if (kept.length) {
+                    const { data: ws } = await db.from('market_messages').select('discord_id').eq('kind', 'warning').in('discord_id', kept);
+                    const count = {};
+                    for (const w of ws || []) count[w.discord_id] = (count[w.discord_id] || 0) + 1;
+                    for (const id of kept.filter((x) => (count[x] || 0) >= KICK_AT)) {
+                        const target = await resolveTarget({ discordId: id, name: rows.find((c) => c.discord_id === id)?.name || undefined });
+                        adminsDmed += await dmAdminsKick(target, count[id], ref);
+                    }
+                }
             }
-            return res.json({ ok: true, order, report: marked[0], removed: removed?.length || 0, people, logged });
+            return res.json({ ok: true, order, report: result, culprit: marked[0], removed, closed, logged, thiefTold: thiefTold === 'sent', adminsDmed });
         }
 
         case 'flag': {

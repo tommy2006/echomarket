@@ -30,9 +30,10 @@ If a buyer reports that planes listed for them were bought by someone else, you 
 > **Not a theft**: tell the buyer what you found.
 **Found out who did it?** Any seller can warn them: **Safety → Theft reports** → **Identify & warn culprits** (right-click the user in Discord → *Copy User ID*).
 **Sellers' guidelines**
-> 1. Identify the thief. 2. Warn them on the website. 3. Remind them in #market-chat (*market-chat reminder* next to their name copies the message).
-> 4. Re-listed within **24 hours** → **Clear warning** next to their name. 5. Later → the warning stays. 6. Never → a seller re-lists the planes, then **Close theft report**.
--# Punishments: 3 warnings = 3-day market ban · 4 = 7-day ban · 5 = kick. Reports are closed by the sellers on the order, Lead Ambassadors and Market Admins.
+> 1. Identify the thief. 2. Warn them on the website. 3. Remind them in #market-chat (*market-chat reminder* under their name copies the message).
+> 4. Re-listed within **24 hours** → **Re-listed in time** (green: warning removed). 5. Later → **Not re-listed in time** (red: the warning stays). 6. Never → a seller re-lists the planes, then **Not re-listed in time**.
+> The report closes by itself once every thief is marked; warning another culprit reopens it.
+-# Punishments: 3 warnings = 3-day market ban · 4 = 7-day ban · 5 = kick. Thieves are marked by the sellers on the order, Lead Ambassadors and Market Admins.
 
 ## Messages
 Buyers can write to the seller team after **24 hours**. Reply from the order, and keep it short: *no full conversations in tickets.*
