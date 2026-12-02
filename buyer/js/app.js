@@ -29,7 +29,7 @@ const isSeaNight = (when = new Date()) => { const h = (new Date(when).getUTCHour
 
 const LS_CART = 'echo_cart_v2';
 const LS_DEFAULT_AIRLINE = 'echo_default_airline_v2';
-const LS_PRICE_LEVEL = 'echo_price_level_v2';
+const LS_PRICE_LEVEL = 'echo_price_level_v3';   // v3 (2 Dec 2026): the default became 50%
 const LS_TOUR = 'echo_tour_done_v1:';   // + user id
 const LS_RULES = 'echo_rules_seen_v1:'; // + user id (backup for accounts.rules_seen_at)
 const LS_PUNISHMENTS = 'echo_punishment_notice_v1';   // the one-time pop-up about the punishment system was shown
@@ -103,7 +103,7 @@ function App() {
     const [view, setView] = useState(viewFromHash);
     const [cart, setCart] = useState(() => store.get(LS_CART, []));
     const [defaultAirlineId, setDefaultAirlineId] = useState(() => store.get(LS_DEFAULT_AIRLINE, null));
-    const [priceLevel, setPriceLevel] = useState(() => store.get(LS_PRICE_LEVEL, 90));
+    const [priceLevel, setPriceLevel] = useState(() => store.get(LS_PRICE_LEVEL, 50));
 
     const [cartOpen, setCartOpen] = useState(false);
     const [notifOpen, setNotifOpen] = useState(false);
