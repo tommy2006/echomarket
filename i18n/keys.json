@@ -818,6 +818,7 @@
     "Taking over needs a database update: an admin must re-run supabase/schema.sql.",
     "Taking {done} of {total}…",
     "Tap \"Add\" on any aircraft. When you are done, review and send your order.",
+    "Tap the number to type any amount, up to {max}.",
     "Tell the buyer why the order is declined.",
     "Test alert sent to {a} device.",
     "Test alert sent to {a} devices.",

@@ -818,6 +818,7 @@ export default {
  "Taking over needs a database update: an admin must re-run supabase/schema.sql.": "Tiếp quản cần cập nhật cơ sở dữ liệu: admin phải chạy lại supabase/schema.sql.",
  "Taking {done} of {total}…": "Đang nhận {done}/{total}…",
  "Tap \"Add\" on any aircraft. When you are done, review and send your order.": "Nhấn \"Thêm\" ở máy bay bất kỳ. Khi xong, hãy xem lại và gửi đơn.",
+ "Tap the number to type any amount, up to {max}.": "Chạm vào số để nhập số lượng bất kỳ, tối đa {max}.",
  "Tell the buyer why the order is declined.": "Hãy cho người mua biết vì sao đơn bị từ chối.",
  "Test alert sent to {a} device.": "Đã gửi thông báo thử đến {a} thiết bị.",
  "Test alert sent to {a} devices.": "Đã gửi thông báo thử đến {a} thiết bị.",

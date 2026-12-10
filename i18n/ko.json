@@ -1099,6 +1099,7 @@
   "Taking {done} of {total}…": "{total}건 중 {done}건 받는 중…",
   "Tap \"Add\" on any aircraft. When you are done, review and send your order.": "원하는 항공기에서 \"추가\"를 누르세요. 다 고르면 확인하고 주문을 보내세요.",
   "Tap <b>💬 new buyer messages</b> in the greeting to see those orders.": "인사말의 <b>💬 새 구매자 메시지</b>를 누르면 그 주문들을 볼 수 있어요.",
+  "Tap the number to type any amount, up to {max}.": "숫자를 눌러 원하는 수량을 입력하세요(최대 {max}).",
   "Teamwork & flags": "팀워크와 플래그",
   "Tell #market-chat or an admin and follow the seller team's instruction (e.g. re-list at the same price)": "#market-chat이나 관리자에게 알리고 판매자 팀의 지시를 따른다 (예: 같은 가격으로 재등록)",
   "Tell <b>#market-chat</b> or an admin right away, and follow the seller team's instruction (for example: re-list the same planes at the same price for the real buyer). Owning up quickly counts in your favour.": "바로 <b>#market-chat</b>이나 관리자에게 알리고 판매자 팀의 지시를 따르세요 (예: 같은 항공기를 같은 가격으로 원래 구매자를 위해 재등록). 빨리 인정할수록 유리해요.",

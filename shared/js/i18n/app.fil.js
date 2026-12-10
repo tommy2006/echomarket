@@ -818,6 +818,7 @@ export default {
  "Taking over needs a database update: an admin must re-run supabase/schema.sql.": "Kailangan ng database update para sa pag-ako: dapat patakbuhin ulit ng admin ang supabase/schema.sql.",
  "Taking {done} of {total}…": "Kinukuha ang {done} sa {total}…",
  "Tap \"Add\" on any aircraft. When you are done, review and send your order.": "I-tap ang \"Idagdag\" sa kahit anong eroplano. Kapag tapos ka na, suriin at ipadala ang order mo.",
+ "Tap the number to type any amount, up to {max}.": "I-tap ang numero para mag-type ng anumang dami, hanggang {max}.",
  "Tell the buyer why the order is declined.": "Sabihin sa mamimili kung bakit tinanggihan ang order.",
  "Test alert sent to {a} device.": "Naipadala ang test alert sa {a} device.",
  "Test alert sent to {a} devices.": "Naipadala ang test alert sa {a} device.",

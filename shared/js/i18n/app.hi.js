@@ -818,6 +818,7 @@ export default {
  "Taking over needs a database update: an admin must re-run supabase/schema.sql.": "टेक ओवर के लिए डेटाबेस अपडेट चाहिए: किसी एडमिन को supabase/schema.sql फिर से चलाना होगा।",
  "Taking {done} of {total}…": "{total} में से {done} लिए जा रहे हैं…",
  "Tap \"Add\" on any aircraft. When you are done, review and send your order.": "किसी भी विमान पर \"जोड़ें\" दबाएँ। हो जाने पर अपना ऑर्डर जाँचें और भेजें।",
+ "Tap the number to type any amount, up to {max}.": "कोई भी संख्या लिखने के लिए नंबर पर टैप करें, अधिकतम {max}।",
  "Tell the buyer why the order is declined.": "खरीदार को बताएँ कि ऑर्डर क्यों अस्वीकार हुआ।",
  "Test alert sent to {a} device.": "टेस्ट अलर्ट {a} डिवाइस पर भेजा गया।",
  "Test alert sent to {a} devices.": "टेस्ट अलर्ट {a} डिवाइस पर भेजा गया।",

@@ -818,6 +818,7 @@ export default {
  "Taking over needs a database update: an admin must re-run supabase/schema.sql.": "接手功能需要更新数据库：管理员必须重新运行 supabase/schema.sql。",
  "Taking {done} of {total}…": "正在接单 {done}/{total}…",
  "Tap \"Add\" on any aircraft. When you are done, review and send your order.": "在任意飞机上点击\"添加\"。完成后，检查并发送你的订单。",
+ "Tap the number to type any amount, up to {max}.": "点击数字即可输入任意数量，最多 {max}。",
  "Tell the buyer why the order is declined.": "请告诉买家订单被拒绝的原因。",
  "Test alert sent to {a} device.": "测试提醒已发送到 {a} 台设备。",
  "Test alert sent to {a} devices.": "测试提醒已发送到 {a} 台设备。",

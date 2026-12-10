@@ -818,6 +818,7 @@ export default {
  "Taking over needs a database update: an admin must re-run supabase/schema.sql.": "이어받기에는 데이터베이스 업데이트가 필요해요: 관리자가 supabase/schema.sql을 다시 실행해야 해요.",
  "Taking {done} of {total}…": "{total}건 중 {done}건 받는 중…",
  "Tap \"Add\" on any aircraft. When you are done, review and send your order.": "원하는 항공기에서 \"추가\"를 누르세요. 다 고르면 확인하고 주문을 보내세요.",
+ "Tap the number to type any amount, up to {max}.": "숫자를 눌러 원하는 수량을 입력하세요(최대 {max}).",
  "Tell the buyer why the order is declined.": "주문을 거절하는 이유를 구매자에게 알려 주세요.",
  "Test alert sent to {a} device.": "테스트 알림을 기기 {a}대로 보냈어요.",
  "Test alert sent to {a} devices.": "테스트 알림을 기기 {a}대로 보냈어요.",

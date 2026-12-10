@@ -818,6 +818,7 @@ export default {
  "Taking over needs a database update: an admin must re-run supabase/schema.sql.": "Mengambil alih memerlukan pembaruan database: admin harus menjalankan ulang supabase/schema.sql.",
  "Taking {done} of {total}…": "Mengambil {done} dari {total}…",
  "Tap \"Add\" on any aircraft. When you are done, review and send your order.": "Ketuk \"Tambah\" pada pesawat mana pun. Setelah selesai, tinjau dan kirim pesananmu.",
+ "Tap the number to type any amount, up to {max}.": "Ketuk angkanya untuk mengetik jumlah berapa pun, hingga {max}.",
  "Tell the buyer why the order is declined.": "Beri tahu pembeli alasan pesanan ditolak.",
  "Test alert sent to {a} device.": "Notifikasi uji coba dikirim ke {a} perangkat.",
  "Test alert sent to {a} devices.": "Notifikasi uji coba dikirim ke {a} perangkat.",

@@ -1058,10 +1058,17 @@ function AircraftSheet({ aircraft, priceLevel, inCart, onClose, onAdd }) {
     const [qty, setQty] = useState(1);
     const [level, setLevel] = useState(priceLevel);
     const [note, setNote] = useState('');
-    useEffect(() => { if (aircraft) { setQty(1); setLevel(priceLevel); setNote(''); } }, [aircraft?.model]);
+    const [typing, setTyping] = useState(null);   // the quantity box while it is being typed in
+    useEffect(() => { if (aircraft) { setQty(1); setLevel(priceLevel); setNote(''); setTyping(null); } }, [aircraft?.model]);
     if (!aircraft) return null;
     const unit = Math.round(aircraft.price * level / 100);
-    const setQ = (v) => setQty(Math.max(1, Math.min(MAX_QTY, Math.floor(Number(v) || 1))));
+    const setQ = (v) => { setQty(Math.max(1, Math.min(MAX_QTY, Math.floor(Number(v) || 1)))); setTyping(null); };
+    // While typing, the box may be empty (to type a new number); empty or 0 becomes 1 when it loses focus.
+    const onType = (e) => {
+        const digits = e.target.value.replace(/\D/g, '').slice(0, 3);
+        setTyping(digits);
+        if (Number(digits) >= 1) setQty(Math.min(MAX_QTY, Number(digits)));
+    };
 
     return html`<${Modal} open=${true} onClose=${onClose} title=${aircraft.model}
         subtitle=${`${aircraft.family} · ${aircraft.code} · ${t('{n} seats', { n: aircraft.seats })} · ${aircraft.range.toLocaleString()} km`}
@@ -1075,10 +1082,17 @@ function AircraftSheet({ aircraft, priceLevel, inCart, onClose, onAdd }) {
                 <p className="field-label">${t('Quantity')}</p>
                 <div className="flex items-center gap-2">
                     <button className="stepper" onClick=${() => setQ(qty - 1)} aria-label=${t('Less')}><${Icon} name="minus" /></button>
-                    <input type="number" min="1" max=${MAX_QTY} value=${qty} onChange=${(e) => setQ(e.target.value)} className="input !w-24 text-center font-bold" />
+                    <input type="text" inputMode="numeric" pattern="[0-9]*" aria-label=${t('Quantity')}
+                        value=${typing ?? String(qty)} onInput=${onType} onFocus=${(e) => e.target.select()} onBlur=${() => setQ(typing ?? qty)}
+                        onKeyDown=${(e) => { if (e.key === 'Enter') e.target.blur(); }}
+                        className="input !w-24 text-center font-bold" />
                     <button className="stepper" onClick=${() => setQ(qty + 1)} aria-label=${t('More')}><${Icon} name="plus" /></button>
-                    ${[5, 10, 25].map((n) => html`<button key=${n} onClick=${() => setQ(n)} className="px-3 py-2 rounded-xl text-xs font-bold text-slate-400 hover:text-white hover:bg-slate-800">${n}</button>`)}
                 </div>
+                <div className="grid grid-cols-6 gap-1.5 mt-2 max-w-sm">
+                    ${[-25, -10, -5, 5, 10, 25].map((n) => html`<button key=${n} onClick=${() => setQ(qty + n)} disabled=${n < 0 ? qty <= 1 : qty >= MAX_QTY}
+                        className="py-2 rounded-xl text-xs font-bold tabular-nums border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none">${n > 0 ? `+${n}` : `−${-n}`}</button>`)}
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1.5">${t('Tap the number to type any amount, up to {max}.', { max: MAX_QTY })}</p>
                 ${inCart > 0 && html`<p className="text-xs text-sky-300 mt-2">${t('You already have {n} of these in your order.', { n: inCart })}</p>`}
             </div>
             <div>
