@@ -1067,7 +1067,8 @@ function AircraftSheet({ aircraft, priceLevel, inCart, onClose, onAdd }) {
     const onType = (e) => {
         const digits = e.target.value.replace(/\D/g, '').slice(0, 3);
         setTyping(digits);
-        if (Number(digits) >= 1) setQty(Math.min(MAX_QTY, Number(digits)));
+        // Empty or 0 counts as 1 straight away (the total and "Add to order" too), not only once the box loses focus.
+        setQty(Math.max(1, Math.min(MAX_QTY, Number(digits) || 1)));
     };
 
     return html`<${Modal} open=${true} onClose=${onClose} title=${aircraft.model}
