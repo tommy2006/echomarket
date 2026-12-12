@@ -47,6 +47,19 @@ import { resolveTarget, sendMarketMessage, dmAdminsKick, KICK_AT } from '../../l
 import { noticeSharedOrder } from '../../lib/cup.js';
 
 const ACTIVE = ['CLAIMED', 'PARTIAL'];
+// Divisions (= alliances): sellers take only orders from the divisions their airline is in. Admins, Lead
+// Ambassadors, Ambassadors and Community Managers may sell across divisions (the seller desk shows them every
+// order on request). The buyer airlines an order may go to: orders.airlines (newer) or the one airline (older).
+const orderAlliances = (order) => {
+    const list = Array.isArray(order?.airlines) ? order.airlines.filter((a) => a && a.name) : [];
+    return [...new Set((list.length ? list : [{ alliance: order?.alliance }]).map((a) => a.alliance).filter(Boolean))];
+};
+const mayCrossDivisions = (seller) => isStaff(seller) || ['lead', 'ambassador'].includes(seller.rank);
+function requireDivision(order, airline, seller) {
+    const divs = orderAlliances(order);
+    if (!divs.length || divs.includes(airline.alliance) || mayCrossDivisions(seller)) return;
+    throw new HttpError(403, `This order is for ${divs.join(' / ')}. Sell as one of your airlines in that division (${airline.name} is in ${airline.alliance || 'no alliance'}).`);
+}
 // Sellers take (or take over) orders only after the sellers' welcome (welcome.html). Older databases: no gate.
 function requireWelcome(seller) {
     if ('welcome_done_at' in seller && !seller.welcome_done_at) {
@@ -159,6 +172,7 @@ export default handler(['POST'], async (req, res) => {
                 .eq('id', input.airlineId || '00000000-0000-0000-0000-000000000000')
                 .eq('owner_id', account.id).maybeSingle();
             if (!airline) throw new HttpError(400, 'Pick one of your airline profiles to sell as.');
+            requireDivision(order, airline, seller);
             // Whatever earlier sellers delivered is locked in: the new seller can't lower it.
             const locked = items.map((it) => ({ ...it, locked: it.filled }));
             const filled = sumFilled(locked);
@@ -200,6 +214,7 @@ export default handler(['POST'], async (req, res) => {
                 .eq('id', input.airlineId || '00000000-0000-0000-0000-000000000000')
                 .eq('owner_id', account.id).maybeSingle();
             if (!airline) throw new HttpError(400, 'Pick one of your airline profiles to sell as.');
+            requireDivision(order, airline, seller);
             const updated = await update({
                 helpers: [...helpers, {
                     seller_id: account.id, seller_name: accountName(account),

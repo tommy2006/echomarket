@@ -19,6 +19,16 @@ import { VacationScene } from './vacation-scene.js';
 
 // "Helping": this seller joined the order (take over) without being its main seller.
 const isHelping = (order, userId) => orderHelpers(order).some((h) => h.seller_id === userId);
+// Divisions (= alliances): a seller sees only orders from the divisions their airlines are in, plus orders they are
+// on. Admins, Lead Ambassadors, Ambassadors and Community Managers can switch to every order ("Show all orders");
+// only they ever see the "no shared alliance" label and warnings. The API refuses the rest the same way.
+const canSeeAllOrders = (s) => Boolean(s && (s.is_admin || s.is_staff || ['lead', 'ambassador'].includes(s.rank)));
+const inMyDivisions = (o, airlines, userId) => {
+    const divs = orderAlliances(o);
+    return !divs.length || airlines.some((a) => divs.includes(a.alliance))
+        || o.seller_id === userId || isHelping(o, userId) || deliveryShares(o).some((sh) => sh.sellerId === userId);
+};
+const LS_SHOW_ALL = 'echo_seller_show_all_orders_v1';
 const MAX_HELPERS = 3;
 // Other sellers may take over once the order has been taken this long without being fully delivered.
 const BULK_MAX = 50;        // orders per Take all / Decline all run (the server allows 120 changes per 10 minutes)
@@ -250,6 +260,14 @@ function App() {
     const seeNotice = (id) => { const next = [...noticesSeen.filter((x) => x !== id), id].slice(-100); setNoticesSeen(next); store.set(LS_SELLER_NOTICES_SEEN, next); };
 
     const userId = session?.user?.id;
+    const [showAll, setShowAll] = useState(() => Boolean(store.get(LS_SHOW_ALL, false)));
+    useEffect(() => { store.set(LS_SHOW_ALL, showAll); }, [showAll]);
+    const seeAll = canSeeAllOrders(seller) && showAll;
+    // The orders this seller's desk lists and counts (Theft reports, Look up and Moderation still use every order).
+    const deskOrders = seeAll ? orders : orders.filter((o) => inMyDivisions(o, airlines, userId));
+    // Live updates: no sound or alert for new orders outside the seller's divisions.
+    const inViewRef = useRef(() => true);
+    inViewRef.current = (o) => seeAll || inMyDivisions(o, airlines, userId);
     const roleChecked = useRef(false);   // seller role re-checked at least once per visit
 
     useEffect(() => {
@@ -355,7 +373,7 @@ function App() {
         const channel = sb.channel('seller-desk')
             .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, (p) => {
                 if (p.eventType === 'DELETE') return setOrders((l) => l.filter((o) => o.id !== p.old.id));
-                if (p.eventType === 'INSERT') {
+                if (p.eventType === 'INSERT' && inViewRef.current(p.new)) {
                     playMeow();
                     toast(t('New order {ref} from {airline}', { ref: orderRef(p.new), airline: airlineNames(p.new) }), 'success');
                     notifyBrowser(t('New Echo Market order'), `${airlineNames(p.new)}: ${plural(p.new.total_qty, 'aircraft')}`);
@@ -676,18 +694,18 @@ function App() {
     };
     if (!tabs[tab]) setTimeout(() => setTab('open'));
     const counts = {
-        open: orders.filter(tabs.open.fn).length,
-        mine: orders.filter(tabs.mine.fn).length,
-        all: orders.length
+        open: deskOrders.filter(tabs.open.fn).length,
+        mine: deskOrders.filter(tabs.mine.fn).length,
+        all: deskOrders.length
     };
-    const inTab = orders.filter((o) => (tabs[tab] || tabs.open).fn(o) && matches(o));
+    const inTab = deskOrders.filter((o) => (tabs[tab] || tabs.open).fn(o) && matches(o));
     const list = inTab.filter((o) => passesFilters(o, view.filters, userId, unreadOf));
     // Default: open queue longest-waiting first, other tabs newest first. Or the seller's chosen sort.
     if (SORTS[view.sort]?.fn) list.sort(SORTS[view.sort].fn);
     else if (tab === 'open') list.sort((a, b) => queuedSince(a) - queuedSince(b));
     const orderTab = ORDER_TABS.includes(tab);
     const filterCount = activeFilterCount(view.filters);
-    const allianceOptions = [...new Set(orders.flatMap((o) => orderAlliances(o)))].filter(Boolean).sort();
+    const allianceOptions = [...new Set(deskOrders.flatMap((o) => orderAlliances(o)))].filter(Boolean).sort();
     // Every order list: the first 5, the rest behind "Show more" / 10 / 25 / 50 / All.
     const paged = pageSize !== 'all' ? list.slice(0, pageSize) : list;
     // Open queue: tick orders, then Take / Decline the ticked ones, or all the orders the list shows.
@@ -739,8 +757,8 @@ function App() {
 
         <main className="max-w-6xl mx-auto px-4 md:px-6 pt-4 md:pt-6 space-y-4 md:space-y-5">
             ${orderTab && html`
-            <${SellerGreeting} account=${account} now=${now} open=${orders.filter(tabs.open.fn)} mine=${counts.mine}
-                unreadOrders=${orders.filter((o) => unreadOf(o.id) > 0).length} onShowUnread=${showUnread} />
+            <${SellerGreeting} account=${account} now=${now} open=${deskOrders.filter(tabs.open.fn)} mine=${counts.mine}
+                unreadOrders=${deskOrders.filter((o) => unreadOf(o.id) > 0).length} onShowUnread=${showUnread} />
             ${sellerNotices.map((a) => html`<${SellerNotice} key=${a.id} a=${a} />`)}
             <${CupBanner} userId=${userId} />
             <${OrderTabButtons} tab=${tab} setTab=${setTab} tabs=${tabs} counts=${counts} />
@@ -761,8 +779,8 @@ function App() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-3">
                 <${Stat} label=${t('Waiting for a seller')} value=${counts.open} icon="inbox" tone="text-amber-300" />
                 <${Stat} label=${t('My active orders')} value=${counts.mine} icon="briefcase" tone="text-sky-400" />
-                <${Stat} label=${t('In delivery (all sellers)')} value=${orders.filter((o) => ['CLAIMED', 'PARTIAL'].includes(o.status)).length} icon="truck" tone="text-violet-300" />
-                <${Stat} label=${t('Delivered')} value=${orders.filter((o) => o.status === 'FULFILLED').length} icon="circle-check" tone="text-emerald-300" />
+                <${Stat} label=${t('In delivery (all sellers)')} value=${deskOrders.filter((o) => ['CLAIMED', 'PARTIAL'].includes(o.status)).length} icon="truck" tone="text-violet-300" />
+                <${Stat} label=${t('Delivered')} value=${deskOrders.filter((o) => o.status === 'FULFILLED').length} icon="circle-check" tone="text-emerald-300" />
             </div>
             `}
 
@@ -789,6 +807,8 @@ function App() {
                 statusFilter=${statusFilter} setStatusFilter=${setStatusFilter} open=${filtersOpen}
                 onChange=${(filters) => setView((v) => ({ ...v, filters }))} onToggle=${() => setFiltersOpen(!filtersOpen)}
                 shown=${list.length} total=${inTab.length} />`}
+            ${orderTab && html`<${DivisionsBar} airlines=${airlines} canSeeAll=${canSeeAllOrders(seller)} showAll=${seeAll} onToggle=${() => setShowAll(!seeAll)}
+                hidden=${orders.length - deskOrders.length} />`}
             ${orderTab && tab === 'all' && !filtersOpen && html`<div className="flex items-center gap-2 -mt-1">
                 <span className="text-xs text-slate-500 shrink-0">${t('Status')}</span>
                 <select value=${statusFilter} onChange=${(e) => setStatusFilter(e.target.value)} className="input !py-1.5 !w-auto min-w-0 text-xs">
@@ -836,14 +856,14 @@ function App() {
         ${detailId && !detail && !loading && html`<${Modal} open=${true} onClose=${closeDetail} title=${t('Order not found')} size="sm">
             <p className="text-sm text-slate-400">${t("{ref} doesn't exist or was deleted.", { ref: detailId })}</p><//>`}
 
-        ${modal?.kind === 'claim' && html`<${ClaimModal} order=${modal.order} airlines=${airlines} sellAs=${sellAs} caution=${alerts[modal.order.id]}
+        ${modal?.kind === 'claim' && html`<${ClaimModal} order=${modal.order} airlines=${airlines} sellAs=${sellAs} strict=${!canSeeAllOrders(seller)} caution=${alerts[modal.order.id]}
             onClose=${() => setModal(null)}
             onConfirm=${async (airlineId) => {
                 setSellAsId(airlineId);
                 const ok = await act(modal.order, { action: 'claim', airlineId }, t('You took {ref}. The buyer has been notified.', { ref: orderRef(modal.order) }));
                 if (ok) { setModal(null); setTab('mine'); }
             }} />`}
-        ${bulkClaim && html`<${BulkClaimModal} orders=${bulkClaim.orders} airlines=${airlines} sellAs=${sellAs} bulk=${bulk}
+        ${bulkClaim && html`<${BulkClaimModal} orders=${bulkClaim.orders} airlines=${airlines} sellAs=${sellAs} strict=${!canSeeAllOrders(seller)} bulk=${bulk}
             caution=${bulkClaim.orders.filter((o) => alerts[o.id]).length} more=${bulkClaim.more}
             onClose=${() => !bulk && setBulkClaim(null)}
             onConfirm=${async (assign) => {
@@ -852,7 +872,7 @@ function App() {
                 await bulkReport(r, (done) => t('You took {count}. The buyers have been notified.', { count: plural(done.length, 'order') }));
                 if (r.done.length) setTab('mine');
             }} />`}
-        ${modal?.kind === 'join' && html`<${ClaimModal} order=${modal.order} airlines=${airlines} sellAs=${sellAs} join=${true} caution=${alerts[modal.order.id]}
+        ${modal?.kind === 'join' && html`<${ClaimModal} order=${modal.order} airlines=${airlines} sellAs=${sellAs} strict=${!canSeeAllOrders(seller)} join=${true} caution=${alerts[modal.order.id]}
             onClose=${() => setModal(null)}
             onConfirm=${async (airlineId) => {
                 setSellAsId(airlineId);
@@ -3529,11 +3549,26 @@ function FlagBadge({ flag }) {
         <${Icon} name=${m.icon} className="w-3 h-3" />${m.label.toUpperCase()}</span>`;
 }
 
+// Above the order lists: which divisions the seller sees orders from; staff and ambassadors can show every order.
+function DivisionsBar({ airlines, canSeeAll, showAll, onToggle, hidden }) {
+    const divs = [...new Set(airlines.map((a) => a.alliance).filter(Boolean))].sort();
+    return html`<div className="flex flex-wrap items-center gap-2 -mt-1 text-xs">
+        <span className="text-slate-400 flex items-center gap-1.5 min-w-0"><${Icon} name="layout-grid" className="w-3.5 h-3.5 shrink-0" />
+            ${showAll ? t('Showing every order, from all divisions.')
+                : divs.length ? t('Showing orders from your divisions: {list}', { list: divs.join(', ') })
+                : t('No airline yet, so no division: only orders you are on are shown.')}</span>
+        ${canSeeAll && html`<button type="button" onClick=${onToggle} aria-pressed=${showAll}
+            className=${`ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border font-bold ${showAll ? 'bg-white text-slate-950 border-white' : 'border-slate-700 text-slate-200 hover:border-slate-500'}`}>
+            <${Icon} name=${showAll ? 'filter' : 'list'} className="w-3.5 h-3.5" />
+            ${showAll ? t('Only my divisions') : hidden > 0 ? t('Show all orders ({n} more)', { n: hidden }) : t('Show all orders')}</button>`}
+    </div>`;
+}
+
 // Does any of the seller's airlines share the buyer's alliance?
 const sharesAlliance = (airlines, order) => !orderAlliances(order).length || airlines.some((a) => orderAlliances(order).includes(a.alliance));
 
-function AllianceBadge({ airlines, order }) {
-    if (!airlines.length || sharesAlliance(airlines, order)) return null;
+function AllianceBadge({ airlines, order, seller }) {
+    if (!canSeeAllOrders(seller) || !airlines.length || sharesAlliance(airlines, order)) return null;
     return html`<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-black text-amber-300 border-amber-500/30 bg-amber-500/10"
         title=${t('None of your airlines is in {alliances}', { alliances: orderAlliances(order).join(' / ') })}>
         <${Icon} name="users-round" className="w-3 h-3" />${t('NO SHARED ALLIANCE')}</span>`;
@@ -3588,7 +3623,7 @@ function OrderRow({ order, flag, userId, airlines, seller, actions, onOpen, pass
                     <${StatusBadge} status=${displayStatus(order)} />
                     <${FlagBadge} flag=${flag} />
                     ${caution && html`<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-pink-300 text-slate-950" title=${t(CAUTION_TEXT)}><${Icon} name="eye" className="w-3 h-3" />${t('CAUTION')}</span>`}
-                    ${order.status === 'PENDING' && html`<${AllianceBadge} airlines=${airlines} order=${order} />`}
+                    ${order.status === 'PENDING' && html`<${AllianceBadge} airlines=${airlines} order=${order} seller=${seller} />`}
                     ${order.status === 'PENDING' && html`<${PassedBadge} passed=${passed} userId=${userId} teamSize=${teamSize} />`}
                     ${mine && html`<span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300">${t('YOURS')}</span>`}
                     ${helping && html`<span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300">${t("YOU'RE HELPING")}</span>`}
@@ -3651,7 +3686,7 @@ function OrderDetail({ order, flag, userId, seller, airlines, actions, onClose, 
         subtitle=${`${order.id} · ${orderAlliances(order).join(', ')} · ${t('ordered by {name}', { name: order.buyer_name })} · ${fmtDate(order.created_at)}`}
         footer=${html`<${OrderActions} order=${order} userId=${userId} seller=${seller} actions=${actions} compact=${false} />`}>
         <div className="space-y-5">
-            <div className="flex flex-wrap gap-2 items-center"><${StatusBadge} status=${displayStatus(order)} /><${FlagBadge} flag=${flag} /><${AllianceBadge} airlines=${airlines} order=${order} />
+            <div className="flex flex-wrap gap-2 items-center"><${StatusBadge} status=${displayStatus(order)} /><${FlagBadge} flag=${flag} /><${AllianceBadge} airlines=${airlines} order=${order} seller=${seller} />
                 ${order.status === 'PENDING' && html`<${PassedBadge} passed=${passed} userId=${userId} teamSize=${teamSize} />`}
             </div>
             ${caution && html`<div className="flex gap-3 p-3 rounded-2xl border border-pink-400/50 bg-pink-400/10 text-sm text-pink-100">
@@ -4206,7 +4241,9 @@ const matchAirline = (order, airlines, sellAs) => {
         .sort((x, y) => divs.indexOf(x.alliance) - divs.indexOf(y.alliance) || (y.id === sellAs?.id) - (x.id === sellAs?.id));
     return fits[0] || null;
 };
-function BulkClaimModal({ orders, airlines, sellAs, bulk, caution = 0, more = 0, onClose, onConfirm }) {
+function BulkClaimModal({ orders, airlines, sellAs, bulk, caution = 0, more = 0, onClose, onConfirm, strict = false }) {
+    // strict (sellers): each row offers only their airlines in that order's divisions.
+    const rowAirlines = (o) => { const f = airlines.filter((a) => orderAlliances(o).includes(a.alliance)); return strict && f.length ? f : airlines; };
     const auto = useMemo(() => Object.fromEntries(orders.map((o) => [o.id, matchAirline(o, airlines, sellAs)?.id || null])), [orders, airlines, sellAs]);
     const [fallbackId, setFallbackId] = useState(() => (sellAs || airlines[0])?.id);
     const [picked, setPicked] = useState({});   // order id -> airline id the seller chose in the row
@@ -4249,7 +4286,7 @@ function BulkClaimModal({ orders, airlines, sellAs, bulk, caution = 0, more = 0,
                         <${Icon} name=${ok ? 'plane' : 'triangle-alert'} className=${`w-3.5 h-3.5 shrink-0 ${ok ? 'text-emerald-300' : 'text-amber-300'}`} />
                         <select value=${id || ''} disabled=${Boolean(bulk)} onChange=${(e) => setPicked((p) => ({ ...p, [o.id]: e.target.value }))}
                             aria-label=${t('Sell {ref} as', { ref: orderRef(o) })} className="input !py-1 !px-2 min-w-0 flex-1 text-xs">
-                            ${airlines.map((a) => html`<option key=${a.id} value=${a.id}>${a.name} · ${a.alliance}${orderAlliances(o).includes(a.alliance) ? ' ✓' : ''}</option>`)}
+                            ${rowAirlines(o).map((a) => html`<option key=${a.id} value=${a.id}>${a.name} · ${a.alliance}${orderAlliances(o).includes(a.alliance) ? ' ✓' : ''}</option>`)}
                         </select>
                     </div>
                     ${!ok && html`<p className="mt-1 text-[10px] font-black text-amber-300">${t('NO AIRLINE IN {alliance}', { alliance: orderAlliances(o).join(' / ') || '?' })}</p>`}
@@ -4267,9 +4304,11 @@ function BulkClaimModal({ orders, airlines, sellAs, bulk, caution = 0, more = 0,
     <//>`;
 }
 
-function ClaimModal({ order, airlines, sellAs, onClose, onConfirm, join = false, caution = false }) {
+function ClaimModal({ order, airlines: mine, sellAs, onClose, onConfirm, join = false, caution = false, strict = false }) {
     const buyerAlliances = orderAlliances(order);
     const same = (a) => buyerAlliances.includes(a.alliance);
+    // strict (sellers): only their airlines in the order's divisions.
+    const airlines = strict && buyerAlliances.length && mine.some(same) ? mine.filter(same) : mine;
     const sorted = [...airlines].sort((a, b) => same(b) - same(a));
     const [airlineId, setAirlineId] = useState(() =>
         (sellAs && same(sellAs) ? sellAs : sorted.find(same) || sellAs || sorted[0])?.id);

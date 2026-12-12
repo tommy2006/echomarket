@@ -23,6 +23,7 @@ export const GUIDE = [
     ] },
     { title: 'Order lists', icon: 'list', items: [
         ['Tabs', 'Open queue, My orders, All orders.'],
+        ['Divisions', 'You only see orders from the divisions (alliances) your airlines are in, plus orders you are on. Admins, Lead Ambassadors, Ambassadors and Community Managers can press Show all orders.'],
         ['Search', 'Find by order number, airline, buyer or aircraft.'],
         ['Sort', 'Longest waiting, newest, or price (high/low).'],
         ['Filters', 'Status, alliance, aircraft types, number of aircraft, list value, only orders I delivered on, only orders with new buyer messages.'],
