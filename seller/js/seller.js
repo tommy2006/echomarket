@@ -700,6 +700,8 @@ function App() {
     };
     const inTab = deskOrders.filter((o) => (tabs[tab] || tabs.open).fn(o) && matches(o));
     const list = inTab.filter((o) => passesFilters(o, view.filters, userId, unreadOf));
+    // "Show all orders (N more)": how many more this tab would list (same search and filters) from other divisions.
+    const hiddenHere = seeAll ? 0 : orders.filter((o) => !inMyDivisions(o, airlines, userId) && (tabs[tab] || tabs.open).fn(o) && matches(o) && passesFilters(o, view.filters, userId, unreadOf)).length;
     // Default: open queue longest-waiting first, other tabs newest first. Or the seller's chosen sort.
     if (SORTS[view.sort]?.fn) list.sort(SORTS[view.sort].fn);
     else if (tab === 'open') list.sort((a, b) => queuedSince(a) - queuedSince(b));
@@ -808,7 +810,7 @@ function App() {
                 onChange=${(filters) => setView((v) => ({ ...v, filters }))} onToggle=${() => setFiltersOpen(!filtersOpen)}
                 shown=${list.length} total=${inTab.length} />`}
             ${orderTab && html`<${DivisionsBar} airlines=${airlines} canSeeAll=${canSeeAllOrders(seller)} showAll=${seeAll} onToggle=${() => setShowAll(!seeAll)}
-                hidden=${orders.length - deskOrders.length} />`}
+                hidden=${hiddenHere} />`}
             ${orderTab && tab === 'all' && !filtersOpen && html`<div className="flex items-center gap-2 -mt-1">
                 <span className="text-xs text-slate-500 shrink-0">${t('Status')}</span>
                 <select value=${statusFilter} onChange=${(e) => setStatusFilter(e.target.value)} className="input !py-1.5 !w-auto min-w-0 text-xs">
