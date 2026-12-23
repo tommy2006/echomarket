@@ -3880,7 +3880,7 @@ function MissingReport({ report, order, culprits = [], canClose, onDone, onCulpr
         try {
             const r = await api(`/api/orders/${order.id}`, { action: 'missing-decide', reportId: report.id, discordId: c.discord_id, decision });
             onDone?.(r.report); after();
-            toast(r.closed ? t('Every thief is marked: theft report closed. The buyer was told to buy the re-listed planes.')
+            toast(r.closed ? (r.report?.relisted_by === 'seller' ? t("Every thief is marked: theft report closed. The buyer was told to check the market, and to contact you if the planes aren't there.") : t('Every thief is marked: theft report closed. The buyer was told to buy the re-listed planes.'))
                 : decision === 'relisted' ? t('Warning removed from the record.') : t('Warning kept on the record.'), 'success');
         } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
     };

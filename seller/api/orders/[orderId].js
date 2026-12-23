@@ -661,8 +661,8 @@ export default handler(['POST'], async (req, res) => {
             //   'relisted'      green: they re-listed the planes within 24 hours (counted outside the app): their theft
             //                   warning is removed from their record.
             //   'not_relisted'  red: they didn't (late, or never and a seller re-listed them): the warning stays for good.
-            // Once every thief on a confirmed theft is marked, the report closes by itself (buyer told to buy the
-            // planes); naming another culprit later reopens it (missing-culprits).
+            // Once every thief on a confirmed theft is marked, the report closes by itself (buyer told: buy the
+            // planes, or contact the seller if someone is red); naming another culprit later reopens it (missing-culprits).
             if (!mayCloseTheft(order, account, seller)) throw new HttpError(403, 'Only the sellers on this order, Lead Ambassadors and Market Admins can mark thieves.');
             const decision = { relisted: 'relisted', not_relisted: 'not_relisted' }[input.decision];
             if (!decision) throw new HttpError(400, 'Choose: re-listed in time, or not.');
@@ -721,7 +721,7 @@ export default handler(['POST'], async (req, res) => {
                     { name: 'Culprit', value: `<@${row.discord_id}>${row.name ? ` (${md(row.name)})` : ''}: ${outcome(marked[0])}`.slice(0, 1000) },
                     { name: 'By', value: md(accountName(account)), inline: true },
                     ...(closed ? [{ name: 'Every culprit', value: rows.map((c) => `<@${c.discord_id}>: ${outcome(c)}`).join('\n').slice(0, 1000) },
-                        { name: 'Report', value: 'closed: every culprit is marked. The buyer was told to buy the re-listed planes.' }] : [])
+                        { name: 'Report', value: 'closed: every culprit is marked. The buyer was told.' }] : [])
                 ]
             });
             // The thief.
@@ -731,11 +731,15 @@ export default handler(['POST'], async (req, res) => {
             const thiefTold = await dmDiscordUser(row.discord_id, { ...dm(EN), local: dm, color: decision === 'relisted' ? EMBED_COLORS.progress : EMBED_COLORS.declined });
             let adminsDmed = 0;
             if (closed) {
-                await addEvent(order, 'MISSING', account, { message: 'The missing planes were re-listed for you.' });
+                // Everyone re-listed in time: the planes are back. Someone didn't: a seller may still have to re-list them, so
+                // the buyer is asked to look, and to contact their seller if they aren't there.
+                const allBack = rows.every((c) => c.decision === 'relisted');
+                await addEvent(order, 'MISSING', account, { message: allBack ? 'The missing planes were re-listed for you.' : "Your missing-plane report is closed. If your planes aren't listed for you again in-game, contact your seller on Discord for help." });
                 // The buyer, once (a report reopened for a late culprit and closed again doesn't tell them twice).
                 if (order.buyer_id && !report.cleared_at) {
                     const { data: buyer } = await db.from('accounts').select('*').eq('id', order.buyer_id).maybeSingle();
-                    const back = (L) => ({ title: L('back.title', { ref }), description: L('back.body').replace(/:\s*$/, '.').replace(/：\s*$/, '。') });
+                    const back = (L) => (allBack ? { title: L('back.title', { ref }), description: L('back.body').replace(/:\s*$/, '.').replace(/：\s*$/, '。') }
+                        : { title: L('check.title', { ref }), description: L('check.body') });
                     if (buyer) await sendDM(buyer, { ...back(EN), local: back, color: EMBED_COLORS.progress, url: BUYER_URL ? `${BUYER_URL}/#orders` : undefined });
                 }
                 // Punishment system, kick step: thieves whose warning stays and who have 5+ warnings on record → the

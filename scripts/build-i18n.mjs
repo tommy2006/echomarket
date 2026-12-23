@@ -47,7 +47,7 @@ const EXTRA = {
         '{a} has listed {b} ({c} of {d} delivered in total)', '{note} — {a} has listed {b} ({c} of {d} delivered in total)',
         'Missing planes checked: theft confirmed.', 'Missing planes checked: theft confirmed. {note}',
         'Missing planes checked: not a theft.', 'Missing planes checked: not a theft. {note}',
-        'Missing planes reported: {a}', 'The missing planes were re-listed for you: {note}', 'The missing planes were re-listed for you.', 'Cancelled by buyer',
+        'Missing planes reported: {a}', 'The missing planes were re-listed for you: {note}', 'The missing planes were re-listed for you.', "Your missing-plane report is closed. If your planes aren't listed for you again in-game, contact your seller on Discord for help.", 'Cancelled by buyer',
         'Reminder from {a}: the aircraft listed for you are waiting on the in-game market. Search for this airline in-game and buy exactly what was listed for you.',
         'Reminder from {a}: the aircraft listed for you are waiting on the in-game market. Search for this airline in-game and buy exactly what was listed for you. Their message: {note}',
         // seller/api/orders/[orderId].js remind: the rate-limit message

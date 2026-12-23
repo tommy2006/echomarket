@@ -1805,6 +1805,8 @@ const REPORT_LABEL = {
     INVESTIGATING: reportLabel('Theft confirmed · finding out who took them', 'text-rose-200 border-rose-500/30 bg-rose-500/5', 'shield-alert'),
     UNIDENTIFIED: reportLabel('Theft confirmed', 'text-slate-200 border-slate-700 bg-slate-950', 'shield-alert'),
     NOT_THEFT: reportLabel('Checked · not a theft', 'text-slate-200 border-slate-700 bg-slate-950', 'circle-check'),
+    // Closed, but not everyone re-listed in time (no seller's note about a re-list either).
+    CHECK: reportLabel("Report closed · planes not listed again? Contact your seller on Discord", 'text-slate-200 border-slate-700 bg-slate-950', 'shield-check'),
     CLEARED: reportLabel('Re-listed for you · buy them in-game', 'text-emerald-200 border-emerald-500/30 bg-emerald-500/5', 'shield-check')
 };
 // A seller on the order is on vacation: the buyer is told, and can ask the other sellers to re-list early.
@@ -1851,7 +1853,7 @@ function MissingPlanes({ order, reports, onReported }) {
     return html`<div className="space-y-2">
         ${reports.map((r) => {
             // warning_id: someone was identified and warned (the buyer never sees who).
-            const key = r.status !== 'CONFIRMED' ? r.status : r.investigating ? 'INVESTIGATING' : r.warning_id ? 'CONFIRMED' : 'UNIDENTIFIED';
+            const key = r.status === 'CLEARED' && r.relisted_by === 'seller' && !r.cleared_note ? 'CHECK' : r.status !== 'CONFIRMED' ? r.status : r.investigating ? 'INVESTIGATING' : r.warning_id ? 'CONFIRMED' : 'UNIDENTIFIED';
             const l = REPORT_LABEL[key] || REPORT_LABEL.OPEN;
             return html`<div key=${r.id} className=${`p-3 rounded-2xl border text-sm space-y-1 ${l.cls}`}>
                 <p className="font-bold flex items-center gap-1.5"><${Icon} name=${l.icon} className="w-4 h-4" />${t('Missing planes')} · ${l.text}</p>

@@ -66,7 +66,7 @@ Everything the desk can do, in one place. **<https://desk.echoalliances.com>**
 - **Safety → Theft reports:** *Needs attention*, *Confirmed thefts*, *All reports*; anyone can *Identify & warn culprits* later.
 - **market-chat reminder:** under each culprit's name: amount + aircraft type → copy the ready-made reminder for #market-chat.
 - **Re-listed in time / Not re-listed in time:** in each culprit's box → green, warning removed / red, warning stays.
-- **Closing:** automatic once every culprit is marked (the buyer is told to buy the planes); warning another culprit reopens it. Nobody identified → *Close theft report*.
+- **Closing:** automatic once every culprit is marked (all green: the buyer is told to buy the planes; anyone red: to check the market and contact you if they are missing, so re-list first); warning another culprit reopens it. Nobody identified → *Close theft report*.
 - **Close investigation:** culprit couldn't be identified.
 
 ━━━━━━━━━━━━━━━━━━━━

@@ -57,7 +57,7 @@ export const GUIDE = [
         ['Safety → Theft reports', 'Needs attention, Confirmed thefts, All reports; anyone can Identify & warn culprits later.'],
         ['Re-listed in time', "In each culprit's box: they re-listed within 24 hours (counted outside the app). The box turns green and their theft warning leaves their record (DM + log)."],
         ['Not re-listed in time', "In each culprit's box: re-listed later, or never (then a seller re-lists). The box turns red and the warning stays on their record (DM + log)."],
-        ['Closing a theft report', 'Automatic once every culprit is marked: the buyer is told to buy the planes. Warning another culprit reopens it. With nobody identified: Close theft report once a seller re-listed. Sellers on the order, Lead Ambassadors and Market Admins.'],
+        ['Closing a theft report', 'Automatic once every culprit is marked. All green: the buyer is told to buy the planes. Anyone red: the buyer is told to check the market and contact their seller if the planes are missing, so re-list them first. Warning another culprit reopens it. With nobody identified: Close theft report once a seller re-listed. Sellers on the order, Lead Ambassadors and Market Admins.'],
         ['Close investigation', "The culprit couldn't be identified."]
     ] },
     { title: 'Admins only', icon: 'shield', admin: true,
