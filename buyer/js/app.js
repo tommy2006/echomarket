@@ -903,7 +903,8 @@ const MAKERS = {
     ATR: { mark: 'ATR', name: 'ATR', logo: 'atr', ratio: 4.109, scale: 0.6, wordmark: true },   // the logo is the name
     'DE HAVILLAND': { mark: 'DHC', name: 'De Havilland', logo: 'dhc', ratio: 1 },
     COMAC: { mark: 'C', name: 'COMAC', logo: 'comac', ratio: 2.219, scale: 0.8 },
-    UAC: { mark: 'U', name: 'UAC', logo: 'uac', ratio: 1 }
+    UAC: { mark: 'U', name: 'UAC', logo: 'uac', ratio: 1 },
+    SAAB: { mark: 'S', name: 'Saab', logo: 'saab', ratio: 3.562, scale: 0.6, wordmark: true }
 };
 const makerName = (c) => MAKERS[c]?.name || c;
 // The maker's name next to its logo (only for screen readers when the logo already spells it). sr-only is

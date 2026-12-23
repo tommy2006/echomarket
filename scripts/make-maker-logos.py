@@ -23,6 +23,7 @@ LOGOS = [
     ('comac_logo.png', 'comac', (0, 0, 1, 0.5)),            # the bird mark only, without the text below it
     ('dhc_logo.png', 'dhc', None),
     ('uac_logo.png', 'uac', (0.503, 0.32, 0.628, 0.56)),      # the round mark only
+    ('saab_logo.png', 'saab', None),
 ]
 
 def ink(img):

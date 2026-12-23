@@ -70,7 +70,8 @@ const MODEL_KEYS = AIRCRAFT.map((a) => {
 // is the normal 100-95B and "SU95LR" the long-range 100-95LR. An alias belongs to its model only.
 const ALIASES = {
     'Sukhoi Superjet 100-95B': ['SU95', 'SU95B', 'SU95-B', 'SSJ', 'SSJ95', 'SSJ95B', 'SSJ100', 'SSJ100-95', 'SSJ100-95B', 'Superjet', 'Superjet 100', 'Superjet 95', 'Superjet 95B'],
-    'Sukhoi Superjet 100-95LR': ['SU95LR', 'SSJLR', 'SSJ95LR', 'SSJ100LR', 'SSJ100-95LR', 'Superjet LR', 'Superjet 100 LR', 'Superjet 95LR']
+    'Sukhoi Superjet 100-95LR': ['SU95LR', 'SSJLR', 'SSJ95LR', 'SSJ100LR', 'SSJ100-95LR', 'Superjet LR', 'Superjet 100 LR', 'Superjet 95LR'],
+    'Saab 340B': ['Saab 340']   // the maker's name stays in the keys: "2000" or "340" alone could be a number or an A340
 };
 const ALIAS_KEYS = new Set();
 for (const [model, names] of Object.entries(ALIASES)) {

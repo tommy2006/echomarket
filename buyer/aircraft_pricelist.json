@@ -75,5 +75,7 @@
   { "family": "Comac C919 Family", "model": "Comac C919-100STD", "code": "C919", "range": 4139, "seats": 174, "price": 81200000, "category": "COMAC" },
   { "family": "Comac C919 Family", "model": "Comac C919-100ER", "code": "C919", "range": 5576, "seats": 174, "price": 83200000, "category": "COMAC" },
   { "family": "Sukhoi Superjet 100 Family", "model": "Sukhoi Superjet 100-95B", "code": "SU95", "range": 3045, "seats": 103, "price": 54000000, "category": "UAC" },
-  { "family": "Sukhoi Superjet 100 Family", "model": "Sukhoi Superjet 100-95LR", "code": "SU95", "range": 4578, "seats": 103, "price": 57000000, "category": "UAC" }
+  { "family": "Sukhoi Superjet 100 Family", "model": "Sukhoi Superjet 100-95LR", "code": "SU95", "range": 4578, "seats": 103, "price": 57000000, "category": "UAC" },
+  { "family": "Saab 340/2000 Family", "model": "Saab 340B", "code": "SF34", "range": 1350, "seats": 36, "price": 39500000, "category": "SAAB" },
+  { "family": "Saab 340/2000 Family", "model": "Saab 2000", "code": "SB20", "range": 2869, "seats": 53, "price": 43500000, "category": "SAAB" }
 ]
