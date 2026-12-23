@@ -340,7 +340,7 @@ export function Toasts() {
         error: 'border-rose-500/40 bg-rose-950'
     };
     const icon = { info: 'info', success: 'circle-check', error: 'circle-alert' };
-    return html`<div className="fixed z-[80] bottom-24 md:bottom-6 right-4 left-4 md:left-auto md:w-96 space-y-2 pointer-events-none" aria-live="polite">
+    return html`<div className="fixed z-[80] bottom-24 lg:bottom-6 right-4 left-4 md:left-auto md:w-96 space-y-2 pointer-events-none" aria-live="polite">
         ${items.map((it) => html`<div key=${it.id} className=${`pointer-events-auto flex gap-3 items-start p-3.5 rounded-2xl border shadow-2xl animate-pop ${style[it.kind]}`}>
             <${Icon} name=${icon[it.kind]} className="w-5 h-5 mt-0.5" />
             <p className="text-sm font-medium leading-snug">${it.message}</p>

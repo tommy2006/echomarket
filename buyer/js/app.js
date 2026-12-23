@@ -336,7 +336,7 @@ function App() {
     const seePunish = () => { store.set(LS_PUNISHMENTS, true); setPunishSeen(true); };
     const nextAnnouncement = !rulesOpen && !celebrate && !tourOpen && !nightNotice && !punishNotice ? announcements.find((a) => !seenAnnouncements.includes(a.id)) : null;
 
-    return html`<div className="min-h-screen pb-28 md:pb-12">
+    return html`<div className="min-h-screen pb-28 lg:pb-12">
         <${Header} ...${shared} view=${view} cartCount=${cartCount} unread=${unread} isSeller=${isSeller}
             defaultAirline=${defaultAirline} activeCount=${activeOrders.length}
             onCart=${() => setCartOpen(true)} onBell=${() => setNotifOpen(true)} onSignOut=${signOut} onTour=${() => setTourOpen(true)} onRules=${() => setRulesOpen(true)} onStanding=${() => setStandingOpen(true)} />
@@ -433,7 +433,7 @@ const TOUR_STEPS = [
       text: 'A 30-second tour of how ordering works. You can skip it any time.' },
     { target: 'airlines', icon: 'building-2', title: () => t('1 · Create your airline'),
       // Phones: Airlines is in the account menu (the tour spotlights the profile picture there), not in the bottom bar.
-      get text() { return window.matchMedia('(min-width: 768px)').matches ? t('Orders are placed on behalf of an airline. Make one here (up to 20), each with its alliance.')
+      get text() { return window.matchMedia('(min-width: 1024px)').matches ? t('Orders are placed on behalf of an airline. Make one here (up to 20), each with its alliance.')
           : t('Orders are placed on behalf of an airline. Tap your profile picture, then My airlines, to make one (up to 20), each with its alliance.'); } },
     { target: 'shop', icon: 'plane', title: () => t('2 · Pick aircraft'),
       text: 'Choose a model, how many, and a price level: the % of the in-game list price you pay.' },
@@ -613,7 +613,7 @@ function Header({ session, account, view, cartCount, unread, isSeller, activeCou
                 <img src="echo_logo.png" alt="" className="w-8 h-8 rounded-lg" />
                 <span className="hidden min-[360px]:inline font-extrabold tracking-tight text-white">Echo Market</span>
             </a>
-            <nav className="hidden md:flex items-center gap-1 ml-6">
+            <nav className="hidden lg:flex items-center gap-1 ml-6">
                 ${VIEWS.map((v) => html`<a key=${v.id} href=${viewHref(v.id)} onClick=${navTo(v.id)} data-tour=${v.id}
                     className=${`px-3.5 py-2 rounded-full text-sm font-bold flex items-center gap-2 transition-colors ${view === v.id ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'}`}>
                     ${v.label}
@@ -626,7 +626,7 @@ function Header({ session, account, view, cartCount, unread, isSeller, activeCou
                 <${Icon} name="scroll-text" className="w-[18px] h-[18px]" />
             </button>
             ${session ? html`
-                <button onClick=${onCart} className="hidden md:flex relative items-center justify-center w-10 h-10 rounded-full hover:bg-slate-800 text-slate-300" aria-label=${t('Open your order')} data-tour="cart">
+                <button onClick=${onCart} className="hidden lg:flex relative items-center justify-center w-10 h-10 rounded-full hover:bg-slate-800 text-slate-300" aria-label=${t('Open your order')} data-tour="cart">
                     <${Icon} name="shopping-cart" className="w-5 h-5" />
                     ${cartCount > 0 && html`<span className="absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1 rounded-full bg-sky-400 text-slate-950 text-[10px] font-black flex items-center justify-center">${cartCount}</span>`}
                 </button>
@@ -635,7 +635,7 @@ function Header({ session, account, view, cartCount, unread, isSeller, activeCou
                     ${unread > 0 && html`<span className="absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">${unread}</span>`}
                 </button>
                 <div className="relative" ref=${menuRef}>
-                    <button onClick=${() => setMenu(!menu)} aria-label=${t('Account menu')} aria-expanded=${menu} data-tour="airlines" className=${`flex items-center gap-1.5 h-10 pl-1 pr-2 rounded-full hover:bg-slate-800 ${view === 'airlines' ? 'max-md:bg-slate-800' : ''}`}>
+                    <button onClick=${() => setMenu(!menu)} aria-label=${t('Account menu')} aria-expanded=${menu} data-tour="airlines" className=${`flex items-center gap-1.5 h-10 pl-1 pr-2 rounded-full hover:bg-slate-800 ${view === 'airlines' ? 'max-lg:bg-slate-800' : ''}`}>
                         <${Avatar} account=${account} />
                         <${Icon} name="chevron-down" className="w-4 h-4 text-slate-500" />
                     </button>
@@ -659,13 +659,13 @@ function Header({ session, account, view, cartCount, unread, isSeller, activeCou
     </header>`;
 }
 
-// Phones: at most five tabs, the cart in the middle. Airlines is not here (set up once, rarely changed): it is in
+// Phones and tablets (under 1024 px, where the top bar's tabs don't fit in every language): at most five tabs, the cart in the middle. Airlines is not here (set up once, rarely changed): it is in
 // the account menu ("My airlines") and on Home. The desktop top bar still shows every view.
 const PHONE_TABS = ['home', 'shop', 'cart', 'orders', 'ffa'];
 function BottomNav({ view, cartCount, activeCount, onCart }) {
     const item = (active) => `flex-1 min-w-0 flex flex-col items-center gap-1 py-2 text-[10px] font-bold ${active ? 'text-white' : 'text-slate-500'}`;
     const label = (text) => html`<span className="truncate max-w-full px-0.5">${text}</span>`;
-    return html`<nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-page/95 backdrop-blur border-t border-slate-800 flex px-2 pb-[env(safe-area-inset-bottom)]">
+    return html`<nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-page/95 backdrop-blur border-t border-slate-800 flex px-2 pb-[env(safe-area-inset-bottom)]">
         ${PHONE_TABS.map((id) => {
             if (id === 'cart') return html`<button key="cart" onClick=${onCart} className=${item(false)} aria-label=${t('Cart: open your order')} data-tour="cart">
                 <span className="relative"><${Icon} name="shopping-cart" className="w-5 h-5" />
