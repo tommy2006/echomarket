@@ -6,7 +6,7 @@ Open **<https://market.echoalliances.com>** and press **Sign in with Discord**. 
 -# The market rules pop up on your first visit; they're always behind the 📜 button at the top.
 
 ## 2 · Create your airline
-**Airlines → New airline**: name + alliance (up to 20 profiles). Use **Rename / edit** to update a profile.
+**Airlines → New airline** (on a phone: your profile picture → **My airlines**): name + alliance (up to 20 profiles). Use **Rename / edit** to update a profile.
 
 ## 3 · Place an order
 **Shop** → pick a model, the quantity and a **price level** (50–90 % of the list price).

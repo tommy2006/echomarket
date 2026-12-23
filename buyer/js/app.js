@@ -432,7 +432,9 @@ const TOUR_STEPS = [
     { target: null, icon: 'plane-takeoff', title: (n) => (n ? t('Welcome to Echo Market, {name}!', { name: n }) : t('Welcome to Echo Market!')),
       text: 'A 30-second tour of how ordering works. You can skip it any time.' },
     { target: 'airlines', icon: 'building-2', title: () => t('1 · Create your airline'),
-      text: 'Orders are placed on behalf of an airline. Make one here (up to 20), each with its alliance.' },
+      // Phones: Airlines is in the account menu (the tour spotlights the profile picture there), not in the bottom bar.
+      get text() { return window.matchMedia('(min-width: 768px)').matches ? t('Orders are placed on behalf of an airline. Make one here (up to 20), each with its alliance.')
+          : t('Orders are placed on behalf of an airline. Tap your profile picture, then My airlines, to make one (up to 20), each with its alliance.'); } },
     { target: 'shop', icon: 'plane', title: () => t('2 · Pick aircraft'),
       text: 'Choose a model, how many, and a price level: the % of the in-game list price you pay.' },
     { target: 'cart', icon: 'shopping-cart', title: () => t('3 · Review and send'),
@@ -633,7 +635,7 @@ function Header({ session, account, view, cartCount, unread, isSeller, activeCou
                     ${unread > 0 && html`<span className="absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">${unread}</span>`}
                 </button>
                 <div className="relative" ref=${menuRef}>
-                    <button onClick=${() => setMenu(!menu)} aria-label=${t('Account menu')} aria-expanded=${menu} className="flex items-center gap-1.5 h-10 pl-1 pr-2 rounded-full hover:bg-slate-800">
+                    <button onClick=${() => setMenu(!menu)} aria-label=${t('Account menu')} aria-expanded=${menu} data-tour="airlines" className=${`flex items-center gap-1.5 h-10 pl-1 pr-2 rounded-full hover:bg-slate-800 ${view === 'airlines' ? 'max-md:bg-slate-800' : ''}`}>
                         <${Avatar} account=${account} />
                         <${Icon} name="chevron-down" className="w-4 h-4 text-slate-500" />
                     </button>
@@ -657,19 +659,26 @@ function Header({ session, account, view, cartCount, unread, isSeller, activeCou
     </header>`;
 }
 
+// Phones: at most five tabs, the cart in the middle. Airlines is not here (set up once, rarely changed): it is in
+// the account menu ("My airlines") and on Home. The desktop top bar still shows every view.
+const PHONE_TABS = ['home', 'shop', 'cart', 'orders', 'ffa'];
 function BottomNav({ view, cartCount, activeCount, onCart }) {
-    const item = (active) => `flex-1 flex flex-col items-center gap-1 py-2 text-[10px] font-bold ${active ? 'text-white' : 'text-slate-500'}`;
+    const item = (active) => `flex-1 min-w-0 flex flex-col items-center gap-1 py-2 text-[10px] font-bold ${active ? 'text-white' : 'text-slate-500'}`;
+    const label = (text) => html`<span className="truncate max-w-full px-0.5">${text}</span>`;
     return html`<nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-page/95 backdrop-blur border-t border-slate-800 flex px-2 pb-[env(safe-area-inset-bottom)]">
-        ${VIEWS.map((v) => html`<a key=${v.id} href=${viewHref(v.id)} onClick=${navTo(v.id)} data-tour=${v.id} className=${item(view === v.id)}>
-            <span className="relative"><${Icon} name=${v.icon} className="w-5 h-5" />
-                ${v.id === 'orders' && activeCount > 0 && html`<span className="absolute -top-1 -right-2 w-4 h-4 rounded-full bg-sky-400 text-slate-950 text-[9px] flex items-center justify-center">${activeCount}</span>`}
-            </span>${v.label}
-        </a>`)}
-        <button onClick=${onCart} className=${item(false)} aria-label=${t('Buy: open your order')} data-tour="cart">
-            <span className="relative"><${Icon} name="shopping-cart" className="w-5 h-5" />
-                ${cartCount > 0 && html`<span className="absolute -top-1 -right-2 min-w-4 h-4 px-0.5 rounded-full bg-sky-400 text-slate-950 text-[9px] flex items-center justify-center">${cartCount}</span>`}
-            </span>${t('Buy')}
-        </button>
+        ${PHONE_TABS.map((id) => {
+            if (id === 'cart') return html`<button key="cart" onClick=${onCart} className=${item(false)} aria-label=${t('Cart: open your order')} data-tour="cart">
+                <span className="relative"><${Icon} name="shopping-cart" className="w-5 h-5" />
+                    ${cartCount > 0 && html`<span className="absolute -top-1 -right-2 min-w-4 h-4 px-0.5 rounded-full bg-sky-400 text-slate-950 text-[9px] flex items-center justify-center">${cartCount}</span>`}
+                </span>${label(t('Cart'))}
+            </button>`;
+            const v = VIEWS.find((x) => x.id === id);
+            return html`<a key=${id} href=${viewHref(id)} onClick=${navTo(id)} data-tour=${id} className=${item(view === id)}>
+                <span className="relative"><${Icon} name=${v.icon} className="w-5 h-5" />
+                    ${id === 'orders' && activeCount > 0 && html`<span className="absolute -top-1 -right-2 w-4 h-4 rounded-full bg-sky-400 text-slate-950 text-[9px] flex items-center justify-center">${activeCount}</span>`}
+                </span>${label(v.label)}
+            </a>`;
+        })}
     </nav>`;
 }
 
