@@ -16,6 +16,10 @@ import {
 const PRICE_LEVELS = [50, 60, 70, 80, 90];   // shown left to right, lowest first
 const MAX_AIRLINES = 20;
 const MAX_QTY = 500;
+// Different aircraft types allowed in one order. Set from /api/me when the site opens (lib/pricing.js decides);
+// this value is only used until then.
+let MAX_TYPES = 8;
+const typeCount = (cart) => new Set(cart.map((c) => c.model)).size;
 // The buyer's own daily budget (24-hour limit at list price). Tier 0 = $10B; rewards and server boosting raise
 // it. Set from /api/me when the site opens (the server checks the same limit on every order).
 let DAILY_LIMIT_USD = 10_000_000_000;
@@ -327,6 +331,7 @@ function App() {
     }
 
     if (standing?.budget?.limit) { DAILY_LIMIT_USD = standing.budget.limit; BUDGET_TIER = standing.budget.tier || 0; }
+    if (standing?.maxTypes) MAX_TYPES = standing.maxTypes;
     const shared = { session, account, airlines, alliances, orders, events, pricelist, cart, priceLevel, dataReady };
     // One pop-up at a time: rules first, then the budget "thank you", then announcements (the tour waits for rules).
     const celebrate = session && standing?.budget?.celebrate && !celebrated && !rulesOpen && !tourOpen;
@@ -368,6 +373,7 @@ function App() {
 
         <${AircraftSheet} aircraft=${pricelist.find((a) => a.model === sheetModel)} priceLevel=${priceLevel}
             inCart=${cart.filter((c) => c.model === sheetModel).reduce((s, c) => s + c.qty, 0)}
+            typesFull=${typeCount(cart) >= MAX_TYPES && !cart.some((c) => c.model === sheetModel)}
             onClose=${() => setSheetModel(null)}
             onAdd=${(line) => { addToCart(line); setSheetModel(null); }} />
 
@@ -1064,7 +1070,7 @@ function ShopView({ pricelist, priceLevel, setPriceLevel, cart, onPick }) {
     </section>`;
 }
 
-function AircraftSheet({ aircraft, priceLevel, inCart, onClose, onAdd }) {
+function AircraftSheet({ aircraft, priceLevel, inCart, typesFull = false, onClose, onAdd }) {
     const [qty, setQty] = useState(1);
     const [level, setLevel] = useState(priceLevel);
     const [note, setNote] = useState('');
@@ -1087,8 +1093,9 @@ function AircraftSheet({ aircraft, priceLevel, inCart, onClose, onAdd }) {
                 <p className="text-xs text-slate-400">${qty} × ${fmtUSD(unit)}</p>
                 <p className="text-lg font-black text-white">${fmtUSD(unit * qty)}</p>
             </div>
-            <${Button} icon="plus" onClick=${() => onAdd({ model: aircraft.model, qty, pricePercent: level, note: note.trim() })}>${t('Add to order')}<//>`}>
+            <${Button} icon="plus" disabled=${typesFull} onClick=${() => onAdd({ model: aircraft.model, qty, pricePercent: level, note: note.trim() })}>${t('Add to order')}<//>`}>
         <div className="space-y-5">
+            ${typesFull && html`<p className="text-xs text-amber-300 flex gap-1.5"><${Icon} name="info" className="w-3.5 h-3.5 mt-px shrink-0" />${t('Your order already has {max} different aircraft types, the most per order. Send it first or remove one to add this type.', { max: MAX_TYPES })}</p>`}
             <div>
                 <p className="field-label">${t('Quantity')}</p>
                 <div className="flex items-center gap-2">
@@ -1163,6 +1170,7 @@ function CartDrawer({ open, onClose, cart, setCart, pricelist, airlines, default
     else if (!airlines.length) problems.push(t('Create an airline profile first.'));
     else if (!airlineIds.length) problems.push(t('Choose at least one airline to receive the aircraft.'));
     if (!cart.length) problems.push(t('Your order is empty.'));
+    if (typeCount(cart) > MAX_TYPES) problems.push(t('An order can have at most {max} different aircraft types. This one has {n}.', { max: MAX_TYPES, n: typeCount(cart) }));
     if (overLimit) problems.push(t('Over your 24-hour limit: this order is {total} at list price, and {left} of your limit is left today.', { total: fmtUSDShort(listTotal), left: fmtUSDShort(left) }));
 
     const submit = async () => {

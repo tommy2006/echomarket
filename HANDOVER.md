@@ -33,7 +33,7 @@ The old app lived in two repos and two Vercel projects owned by falcc00 (github.
 |---|---|
 | Accounts | Discord login only, so one market account per Discord user (also enforced by a unique `discord_id`). |
 | Airlines | Up to 20 per account, saved in the database, on every device. |
-| Orders | Validated server-side: prices recalculated from `aircraft_pricelist.json`, levels 90/80/70/60/50% only, max 500 per line and 20 lines, $10B per account per rolling 24h. |
+| Orders | Validated server-side: prices recalculated from `aircraft_pricelist.json`, levels 90/80/70/60/50% only, max 500 per line, 8 different aircraft types (`MAX_TYPES` in buyer/lib/pricing.js, the only place to change it) and 20 lines, $10B per account per rolling 24h. |
 | Sellers | Curated list (`sellers` table). "Take order" makes the seller choose which of their airlines sells, and the buyer sees it. |
 | Statuses | Waiting for seller → Seller assigned → Delivering → Delivered, plus Cancelled (buyer, only before it's taken) and Declined (seller, with a reason). Sellers can release an order back to the queue if nothing was delivered. |
 | Alliance hint | Sellers see **NO SHARED ALLIANCE** when none of their airlines is in the buyer's alliance. When taking an order, same-alliance airlines are preferred and labelled, and a warning appears otherwise. Taking the order is still allowed. |

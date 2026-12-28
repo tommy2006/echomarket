@@ -7,6 +7,11 @@ import { HttpError } from './server.js';
 export const PRICE_LEVELS = [90, 80, 70, 60, 50];
 // Rolling 24h limit per account, counted at 100% LIST price (the price level chosen doesn't matter).
 export const DAILY_LIMIT_USD = 10_000_000_000;
+// Different aircraft types (models) in one order. THE place to change this limit: the website gets it from
+// /api/me and the Discord bot imports it. Orders already placed are not affected.
+export const MAX_TYPES = 8;
+export const typeCount = (items) => new Set((items || []).map((it) => it?.model)).size;
+// Lines in one order (the same type at another price level or with another note is its own line).
 export const MAX_LINES = 20;
 export const MAX_QTY_PER_LINE = 500;
 
@@ -19,6 +24,8 @@ export const AIRCRAFT = PRICELIST;
 export function priceItems(rawItems) {
     if (!Array.isArray(rawItems) || rawItems.length === 0) throw new HttpError(400, 'Your order is empty.');
     if (rawItems.length > MAX_LINES) throw new HttpError(400, `An order can contain at most ${MAX_LINES} lines.`);
+    // Same words as the website's cart (buyer/js/app.js), so tx() can translate it.
+    if (typeCount(rawItems) > MAX_TYPES) throw new HttpError(400, `An order can have at most ${MAX_TYPES} different aircraft types. This one has ${typeCount(rawItems)}.`);
 
     const items = rawItems.map((raw) => {
         const aircraft = BY_MODEL.get(raw?.model);

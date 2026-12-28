@@ -2,7 +2,7 @@
 // Called by the buyer site when it opens. Re-checks Echo server membership with Discord (and the
 // Market Banned role, server boosting and the Tier 1 / Tier 2 roles), and looks up market bans and the daily budget. Returns:
 //   { ok, inGuild, membershipCheck, ban: { reason, duration, ends_at } | null, bannedRole, timedOutUntil,
-//     budget: { tier, limit, source, expiresAt, key, celebrate }, welcomeDone }
+//     budget: { tier, limit, source, expiresAt, key, celebrate }, maxTypes, welcomeDone }
 // { action: 'budget-seen', key }: the buyer saw the "thank you" for this reward (shown once per reward).
 // { action: 'standing' }: the Account Standing page: { level 0-4, ban, history } (no warning counts or limits).
 // { action: 'lang', lang? }: save the language the buyer chose on the market (their DMs and phone alerts use it;
@@ -10,6 +10,7 @@
 // { action: 'welcome-done', answers }: the buyer finished the "Cleared for takeoff" welcome (welcome.html).
 //   The quiz answers are checked here too, so the welcome can't be skipped by calling the API directly.
 import { handler, requireUser, marketStanding, budgetFor, rateLimit, admin, body, MEMBERSHIP_CHECK, HttpError, saveLang, accountName } from '../lib/server.js';
+import { MAX_TYPES } from '../lib/pricing.js';
 import { accountStanding } from '../lib/moderation.js';
 
 // The welcome quiz (welcome.html): the right answer to each question.
@@ -59,6 +60,7 @@ export default handler(['POST'], async (req, res) => {
         ban: st.ban ? { reason: st.ban.reason, duration: st.ban.duration, ends_at: st.ban.ends_at, starts_at: st.ban.starts_at } : null,
         // celebrate: a new reward (or boosting) the buyer hasn't been thanked for yet. Never the admins' reason.
         budget: { ...budget, celebrate: Boolean(budget.key && 'budget_seen_key' in account && budget.key !== account.budget_seen_key) },
+        maxTypes: MAX_TYPES,   // different aircraft types allowed in one order
         // false = must do the welcome first; null = older database without the column (no welcome yet).
         welcomeDone: 'welcome_done_at' in account ? Boolean(account.welcome_done_at) : null
     });

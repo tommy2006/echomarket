@@ -20,7 +20,7 @@ import {
 } from '../../lib/server.js';
 import { resolveTarget, issueBan, liftBan, sendMarketMessage, moderationSummary } from '../../lib/moderation.js';
 import { previewOrder, placeOrder } from '../../lib/orders.js';
-import { AIRCRAFT, PRICE_LEVELS, MAX_LINES, MAX_QTY_PER_LINE } from '../../lib/pricing.js';
+import { AIRCRAFT, PRICE_LEVELS, MAX_LINES, MAX_TYPES, typeCount, MAX_QTY_PER_LINE } from '../../lib/pricing.js';
 
 // Discord reads the raw body for the signature, so it must not be parsed first.
 export const config = { api: { bodyParser: false } };
@@ -226,6 +226,7 @@ function addLine(items, model, qty, pricePercent) {
         return items.map((it) => (it === same ? { ...it, qty: it.qty + qty } : it));
     }
     if (items.length >= MAX_LINES) return `An order can have at most ${MAX_LINES} aircraft lines.`;
+    if (typeCount(items) >= MAX_TYPES && !items.some((it) => it.model === model)) return `An order can have at most ${MAX_TYPES} different aircraft types. Send this one first, then use \`/order\` again for more.`;
     return [...items, { model, qty, pricePercent }];
 }
 
@@ -240,7 +241,7 @@ function summary(p, pendingId, notice = '') {
             color: 0xFFFFFF,
             description: lines.join('\n'),
             fields: [
-                { name: 'Aircraft', value: `${p.totalQty} in ${p.items.length} type${p.items.length === 1 ? '' : 's'}`, inline: true },
+                { name: 'Aircraft', value: `${p.totalQty} in ${typeCount(p.items)} type${typeCount(p.items) === 1 ? '' : 's'}`, inline: true },
                 { name: 'Price level', value: levels.size === 1 ? `${p.items[0].pricePercent}% of list (${100 - p.items[0].pricePercent}% off)` : 'per line, above', inline: true },
                 { name: 'Total', value: short(p.totalUSD), inline: true },
                 { name: p.airlines.length > 1 ? 'Deliver to any of' : 'Deliver to', value: p.airlines.map((a) => `${a.name} (${a.alliance})`).join('\n') },
@@ -290,7 +291,7 @@ async function order(i) {
         const { data: pending, error } = await admin().from('bot_pending_orders')
             .insert({ discord_id: me.id, account_id: account.id, payload }).select('id').single();
         if (error) throw error;
-        return summary(p, pending.id, items.length < MAX_LINES ? '-# More aircraft types? Press **Add aircraft** before sending.' : '');
+        return summary(p, pending.id, typeCount(items) < MAX_TYPES ? `-# More aircraft types (up to ${MAX_TYPES} per order)? Press **Add aircraft** before sending.` : '');
     });
 }
 
