@@ -1,4 +1,4 @@
-// Waiting-order reminders: run by the scheduled job (api/cron/bans.js, twice a day). Every order that has been
+// Waiting-order reminders: run by the scheduled job (api/cron/bans.js, every 4 hours). Every order that has been
 // waiting in the open queue for WAIT_HOURS or more gets the sellers who could take it a reminder DM from the Echo
 // Market bot, and again every WAIT_HOURS while it keeps waiting.
 //

@@ -135,11 +135,27 @@
   "crons": [
     {
       "path": "/api/cron/bans",
+      "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/cron/bans",
       "schedule": "0 6 * * *"
     },
     {
       "path": "/api/cron/bans",
+      "schedule": "0 10 * * *"
+    },
+    {
+      "path": "/api/cron/bans",
+      "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/cron/bans",
       "schedule": "0 18 * * *"
+    },
+    {
+      "path": "/api/cron/bans",
+      "schedule": "0 22 * * *"
     }
   ]
 }

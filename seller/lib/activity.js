@@ -44,7 +44,9 @@ export async function quietSellers(sellers, { now = Date.now(), db = admin(), re
     return { watched, quiet };
 }
 
-export async function activityAlerts({ now = Date.now() } = {}) {
+// checkins: user id → what happened to the bot's own check-in DM in this run (lib/quiet-checkin.js).
+export async function activityAlerts({ now = Date.now(), checkins = {} } = {}) {
+    const CHECKIN = { sent: '👋 The bot sent them a friendly check-in DM', off: '✉️ Their bot DMs are off: please message them yourself', blocked: "✉️ The bot can't DM them: please message them yourself" };
     const db = admin();
     const { data: sellers, error } = await db.from('sellers').select('*').eq('active', true);
     if (error) throw error;
@@ -74,7 +76,8 @@ export async function activityAlerts({ now = Date.now() } = {}) {
                 a?.discord_id ? `<@${a.discord_id}>` : null,
                 (lastDelivery ? `Last delivery **${day(lastDelivery)}** · quiet for ${days} days` : `**No deliveries** in ${days} days on the desk`)
                     + (away > 0 ? ' (not counting their vacation)' : ''),
-                n ? `⚠️ **${n} order${n === 1 ? '' : 's'} still in their hands**: buyers may be waiting` : 'No orders in their hands'
+                n ? `⚠️ **${n} order${n === 1 ? '' : 's'} still in their hands**: buyers may be waiting` : 'No orders in their hands',
+                CHECKIN[checkins[s.user_id]] || null
             ].filter(Boolean).join('\n')
         };
     });
