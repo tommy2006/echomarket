@@ -79,7 +79,7 @@ Deleting an airline profile is **website only** (on purpose: it's the one step t
 ### Confirming
 `/order` replies privately with a summary and the buttons **Send order**, **Add aircraft**, **Remove last** (when there are
 several lines) and **Cancel**. **Add aircraft** opens a small form: model name ("A350-900", "777-9"), quantity, and
-optionally its own price level. The same model at the same price level is merged into one line. Up to 8 different aircraft
+optionally its own price level. The same model at the same price level is merged into one line. Up to 5 different aircraft
 types (`MAX_TYPES`) and 20 lines, like the website. The summary shows:
 - each aircraft line with quantity and price level
 - the total

@@ -18,7 +18,7 @@ const MAX_AIRLINES = 20;
 const MAX_QTY = 500;
 // Different aircraft types allowed in one order. Set from /api/me when the site opens (lib/pricing.js decides);
 // this value is only used until then.
-let MAX_TYPES = 8;
+let MAX_TYPES = 5;
 const typeCount = (cart) => new Set(cart.map((c) => c.model)).size;
 // The buyer's own daily budget (24-hour limit at list price). Tier 0 = $10B; rewards and server boosting raise
 // it. Set from /api/me when the site opens (the server checks the same limit on every order).

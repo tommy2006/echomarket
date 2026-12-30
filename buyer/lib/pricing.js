@@ -9,7 +9,7 @@ export const PRICE_LEVELS = [90, 80, 70, 60, 50];
 export const DAILY_LIMIT_USD = 10_000_000_000;
 // Different aircraft types (models) in one order. THE place to change this limit: the website gets it from
 // /api/me and the Discord bot imports it. Orders already placed are not affected.
-export const MAX_TYPES = 8;
+export const MAX_TYPES = 5;
 export const typeCount = (items) => new Set((items || []).map((it) => it?.model)).size;
 // Lines in one order (the same type at another price level or with another note is its own line).
 export const MAX_LINES = 20;
