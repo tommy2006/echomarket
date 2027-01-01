@@ -26,9 +26,9 @@ const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// The ten division colours (Kyra, Aegis, Elysium, Lior, Rhea, Vilis, Elion, Aura, Eos, Uzuri): the opening, then one
+// The eleven division colours (Kyra, Aegis, Elysium, Lior, Rhea, Vilis, Elion, Aura, Eos, Uzuri, Yui): the opening, then one
 // per exhibit (the nine views use the first nine; the sparks use all ten).
-const COLOURS = ['#7d34ff', '#ff456a', '#e76fff', '#81fbfe', '#ff7b3e', '#5eff94', '#7f9ff2', '#eba09d', '#fdecd8', '#fae246'];
+const COLOURS = ['#7d34ff', '#ff456a', '#e76fff', '#81fbfe', '#ff7b3e', '#5eff94', '#7f9ff2', '#eba09d', '#fdecd8', '#fae246', '#63bc90'];
 
 async function api(path, payload) {
     const { data } = await sb.auth.getSession();
@@ -261,7 +261,7 @@ const exhibits = () => [
 let EXHIBITS = exhibits();
 const N = EXHIBITS.length;   // 8, or 12 with the admin wing
 const pad = (n) => String(n).padStart(2, '0');
-const exhibitColour = (i) => COLOURS[(i % 9) + 1];
+const exhibitColour = (i) => COLOURS[(i % (COLOURS.length - 1)) + 1];
 
 // Build the exhibit pages and the index from EXHIBITS.
 const cardHtml = (x, i) => `

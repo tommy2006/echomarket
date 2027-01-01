@@ -1456,10 +1456,10 @@ function OrderCard({ order, events, highlight, onChanged, messages = [], onMessa
 // =========================================================================
 // FFA: aircraft players listed in the Discord channel #ffa-listings (first come, first served). The server reads
 // the channel and the posts (api/ffa.js, lib/ffa.js); listings go away after 5 days, or when sold out.
-// Each listing is coloured by division (the ten division colours of the main site); the name is always written
+// Each listing is coloured by division (the eleven division colours of the main site); the name is always written
 // next to the colour.
 const DIVISION_COLORS = { Kyra: '#7d34ff', Aegis: '#ff456a', Elysium: '#e76fff', Lior: '#81fbfe', Rhea: '#ff7b3e',
-    Vilis: '#5eff94', Elion: '#7f9ff2', Aura: '#eba09d', Eos: '#fdecd8', Uzuri: '#fae246' };
+    Vilis: '#5eff94', Elion: '#7f9ff2', Aura: '#eba09d', Eos: '#fdecd8', Uzuri: '#fae246', Yui: '#63bc90' };
 const divColor = (d) => DIVISION_COLORS[d] || '#71717A';
 const shortModel = (m) => String(m || '').replace(/^(Airbus|Boeing|Bombardier|Embraer|De Havilland Canada|Comac|Sukhoi)\s+/, '').replace(/\s+Dreamliner$/, '');
 
